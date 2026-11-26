@@ -1,56 +1,13 @@
 import { useCallback, useState } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
 import { SlideView } from '../../slideView/SlideView.js'
 import type { Presentation } from '../../../model/types/presentation.js'
-import type { Slide } from '../../../model/types/slide.js'
 
-const EXPORT_SIZE = {
-    width: 1000,
-    height: 562,
-} as const
-
-function createRenderStage(): HTMLDivElement {
-    const stage = document.createElement('div')
-    stage.style.position = 'fixed'
-    stage.style.left = '-10000px'
-    stage.style.top = '0'
-    stage.style.width = `${EXPORT_SIZE.width}px`
-    stage.style.height = `${EXPORT_SIZE.height}px`
-    stage.style.pointerEvents = 'none'
-    document.body.appendChild(stage)
-    return stage
-}
-
-async function waitForImages(container: HTMLElement): Promise<void> {
-    const images = Array.from(container.querySelectorAll('img'))
-    await Promise.all(
-        images.map((img) => {
-            if (img.complete) return Promise.resolve()
-            return new Promise<void>((resolve) => {
-                img.onload = () => resolve()
-                img.onerror = () => resolve()
-            })
-        })
-    )
-}
-
-async function captureSlide(root: Root, stage: HTMLDivElement, slide: Slide): Promise<HTMLCanvasElement> {
-    flushSync(() => {
-        root.render(<SlideView slide={slide} readonly />)
-    })
-
-    await waitForImages(stage)
-
-    return html2canvas(stage, {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#ffffff',
-    })
-}
+const SLIDE_WIDTH = 1000
+const SLIDE_HEIGHT = 562
 
 function usePdfExport() {
     const [isExporting, setIsExporting] = useState(false)
@@ -60,33 +17,73 @@ function usePdfExport() {
 
         setIsExporting(true)
 
-        const stage = createRenderStage()
-        const root = createRoot(stage)
+        const container = document.createElement('div')
+        container.style.position = 'fixed'
+        container.style.left = '-10000px'
+        container.style.top = '0'
+        container.style.pointerEvents = 'none'
+        document.body.appendChild(container)
+
+        const tempRoot = createRoot(container)
 
         try {
-            const doc = new jsPDF({
+            const pdf = new jsPDF({
                 orientation: 'landscape',
                 unit: 'px',
-                format: [EXPORT_SIZE.width, EXPORT_SIZE.height],
+                format: [SLIDE_WIDTH, SLIDE_HEIGHT],
                 hotfixes: ['px_scaling'],
             })
 
-            for (let index = 0; index < presentation.slides.length; index++) {
-                if (index > 0) {
-                    doc.addPage([EXPORT_SIZE.width, EXPORT_SIZE.height], 'landscape')
+            const slidesMarkup = presentation.slides.map((slide) => (
+                <div
+                    className="slide-canvas"
+                    key={slide.id}
+                    style={{ width: `${SLIDE_WIDTH}px`, height: `${SLIDE_HEIGHT}px` }}
+                >
+                    <SlideView slide={slide} readonly />
+                </div>
+            ))
+
+            flushSync(() => {
+                tempRoot.render(slidesMarkup)
+            })
+
+            const images = Array.from(container.querySelectorAll('img'))
+            await Promise.all(
+                images.map((img) =>
+                    img.complete
+                        ? Promise.resolve()
+                        : new Promise<void>((resolve) => {
+                              img.onload = () => resolve()
+                              img.onerror = () => resolve()
+                          })
+                )
+            )
+
+            const slideElements = container.querySelectorAll<HTMLElement>('.slide-canvas')
+
+            for (let i = 0; i < slideElements.length; i++) {
+                const canvas = await html2canvas(slideElements[i], {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: '#ffffff',
+                })
+                const imgData = canvas.toDataURL('image/png')
+
+                if (i > 0) {
+                    pdf.addPage([SLIDE_WIDTH, SLIDE_HEIGHT], 'landscape')
                 }
 
-                const canvas = await captureSlide(root, stage, presentation.slides[index])
-                doc.addImage(canvas, 'PNG', 0, 0, EXPORT_SIZE.width, EXPORT_SIZE.height)
+                pdf.addImage(imgData, 'PNG', 0, 0, SLIDE_WIDTH, SLIDE_HEIGHT)
             }
 
-            const fileName = presentation.name.trim() || 'presentation'
-            doc.save(`${fileName}.pdf`)
+            pdf.save(`${presentation.name.trim() || 'presentation'}.pdf`)
         } catch (err) {
-            console.error('Не удалось экспортировать PDF:', err)
+            console.error('Ошибка при экспорте в PDF:', err)
         } finally {
-            root.unmount()
-            stage.remove()
+            tempRoot.unmount()
+            container.remove()
             setIsExporting(false)
         }
     }, [isExporting])
