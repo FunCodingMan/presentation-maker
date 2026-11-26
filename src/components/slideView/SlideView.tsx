@@ -11,6 +11,7 @@ type SlideViewProps = {
     selectedObjectIds?: string[]
     onObjectSelect?: (objectId: string, isShiftPressed: boolean) => void
     id?: string
+    previewBackgroundColor?: string | null
 }
 
 function SlideView({
@@ -19,6 +20,7 @@ function SlideView({
     selectedObjectIds = [],
     onObjectSelect,
     id,
+    previewBackgroundColor = null,
 }: SlideViewProps) {
     const { handleDragPointerDown, dragOffset } = useObjectDrag({
         selectedObjectIds,
@@ -35,29 +37,33 @@ function SlideView({
 
     let backgroundStyles: React.CSSProperties = {}
 
-    switch (slide.background.type) {
-        case 'color':
-            backgroundStyles.backgroundColor = slide.background.color
-            break
-        case 'image':
-            backgroundStyles.backgroundImage = `url(${slide.background.src})`
-            backgroundStyles.backgroundSize = 'cover'
-            backgroundStyles.backgroundPosition = 'center'
-            break
-        case 'gradient':
-            const angle = slide.background.angle ?? 90
-            const colorsStr = slide.background.colors.join(', ')
-            
-            if (slide.background.gradientType === 'radial') {
-                backgroundStyles.background = `radial-gradient(circle, ${colorsStr})`
-            } else {
-                backgroundStyles.background = `linear-gradient(${angle}deg, ${colorsStr})`
-            }
-            break
-        case 'none':
-        default:
-            backgroundStyles.backgroundColor = '#ffffff'
-            break            
+    if (previewBackgroundColor) {
+        backgroundStyles.backgroundColor = previewBackgroundColor
+    } else {
+        switch (slide.background.type) {
+            case 'color':
+                backgroundStyles.backgroundColor = slide.background.color
+                break
+            case 'image':
+                backgroundStyles.backgroundImage = `url(${slide.background.src})`
+                backgroundStyles.backgroundSize = 'cover'
+                backgroundStyles.backgroundPosition = 'center'
+                break
+            case 'gradient':
+                const angle = slide.background.angle ?? 90
+                const colorsStr = slide.background.colors.join(', ')
+
+                if (slide.background.gradientType === 'radial') {
+                    backgroundStyles.background = `radial-gradient(circle, ${colorsStr})`
+                } else {
+                    backgroundStyles.background = `linear-gradient(${angle}deg, ${colorsStr})`
+                }
+                break
+            case 'none':
+            default:
+                backgroundStyles.backgroundColor = '#ffffff'
+                break
+        }
     }
 
     return (

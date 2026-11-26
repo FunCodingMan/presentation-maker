@@ -3,40 +3,48 @@ import { dispatch } from '../../../editor.js'
 import { modifyPresentation } from '../../../viewmodel/functions/navigation.js'
 import { modifySlide } from '../../../model/functions/presentation.js'
 import type { Background } from '../../../model/types/slide.js'
-import { 
-    setSlideBackgroundColor, 
-    setSlideBackgroundImage, 
-    setSlideBackgroundGradient, 
-    clearSlideBackground 
+import {
+    setSlideBackgroundColor,
+    setSlideBackgroundImage,
+    setSlideBackgroundGradient,
+    clearSlideBackground,
 } from '../../../model/functions/slide.js'
 
 type UseBackgroundPanelProps = {
     activeSlideId: string | null
-    background: Background
+    background: Background | null
+    isVisible: boolean
 }
 
-export function useBackgroundPanel({ activeSlideId, background }: UseBackgroundPanelProps) {
+export function useBackgroundPanel({
+    activeSlideId,
+    background,
+    isVisible,
+}: UseBackgroundPanelProps) {
     const colorInputRef = useRef<HTMLInputElement>(null)
+    const [previewColor, setPreviewColor] = useState<string | null>(null)
+
     const [localColor, setLocalColor] = useState(
-        background.type === 'color' ? background.color : '#ffffff'
+        background?.type === 'color' ? background.color : '#ffffff'
     )
-    
     const [gradType, setGradType] = useState<'linear' | 'radial'>(
-        background.type === 'gradient' ? (background.gradientType || 'linear') : 'linear'
+        background?.type === 'gradient' ? (background.gradientType || 'linear') : 'linear'
     )
     const [gradColor1, setGradColor1] = useState(
-        background.type === 'gradient' ? background.colors[0] : '#a18cd1'
+        background?.type === 'gradient' ? background.colors[0] : '#a18cd1'
     )
     const [gradColor2, setGradColor2] = useState(
-        background.type === 'gradient' ? background.colors[1] : '#fbc2eb'
+        background?.type === 'gradient' ? background.colors[1] : '#fbc2eb'
     )
     const [gradAngle, setGradAngle] = useState(
-        background.type === 'gradient' ? (background.angle ?? 90) : 90
+        background?.type === 'gradient' ? (background.angle ?? 90) : 90
     )
 
     useEffect(() => {
-        if (background.type === 'color') setLocalColor(background.color)
-        if (background.type === 'gradient') {
+        setPreviewColor(null)
+        setLocalColor(background?.type === 'color' ? background.color : '#ffffff')
+
+        if (background?.type === 'gradient') {
             setGradType(background.gradientType || 'linear')
             setGradColor1(background.colors[0] || '#a18cd1')
             setGradColor2(background.colors[1] || '#fbc2eb')
@@ -44,51 +52,46 @@ export function useBackgroundPanel({ activeSlideId, background }: UseBackgroundP
         }
     }, [background])
 
-    const updateBg = (operation: any, args?: any) => {
+    useEffect(() => {
+        if (!isVisible) {
+            setPreviewColor(null)
+        }
+    }, [isVisible, activeSlideId])
+
+    const updateBg = useCallback((operation: any, args?: any) => {
         if (!activeSlideId) return
         dispatch(modifyPresentation, {
             operation: modifySlide,
-            args: { slideId: activeSlideId, operation, args }
+            args: { slideId: activeSlideId, operation, args },
         })
-    }
+    }, [activeSlideId])
 
     const handleColorChange = (color: string) => {
         setLocalColor(color)
-        
-        const slideView = document.getElementById('workspace-slide-view')
-        if (slideView) {
-            slideView.style.backgroundImage = 'none'
-            slideView.style.backgroundColor = color
-        }
+        setPreviewColor(color)
     }
 
     useEffect(() => {
         const input = colorInputRef.current
-        if (!input) return
+        if (!input || !isVisible) return
 
         const handleNativeChange = (e: Event) => {
             const finalColor = (e.target as HTMLInputElement).value
-            
-            const slideView = document.getElementById('workspace-slide-view')
-            if (slideView) {
-                slideView.style.backgroundImage = ''
-                slideView.style.backgroundColor = ''
-            }
-            
+            setPreviewColor(null)
             updateBg(setSlideBackgroundColor, finalColor)
         }
 
         input.addEventListener('change', handleNativeChange)
         return () => input.removeEventListener('change', handleNativeChange)
-    }, [activeSlideId])
+    }, [isVisible, updateBg])
 
     const handleClear = () => updateBg(clearSlideBackground)
 
     const handleGradientChange = () => {
-        updateBg(setSlideBackgroundGradient, { 
-            colors: [gradColor1, gradColor2], 
-            angle: gradAngle, 
-            gradientType: gradType 
+        updateBg(setSlideBackgroundGradient, {
+            colors: [gradColor1, gradColor2],
+            angle: gradAngle,
+            gradientType: gradType,
         })
     }
 
@@ -103,9 +106,10 @@ export function useBackgroundPanel({ activeSlideId, background }: UseBackgroundP
         }
         reader.readAsDataURL(file)
         e.target.value = ''
-    }, [activeSlideId])
+    }, [updateBg])
 
     return {
+        previewColor,
         colorInputRef,
         localColor,
         handleColorChange,
@@ -115,6 +119,6 @@ export function useBackgroundPanel({ activeSlideId, background }: UseBackgroundP
         gradColor1, setGradColor1,
         gradColor2, setGradColor2,
         gradAngle, setGradAngle,
-        handleGradientChange
+        handleGradientChange,
     }
 }

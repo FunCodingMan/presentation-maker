@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { SlideView } from '../slideView/SlideView.js'
 import { Slide } from '../../model/types/slide.js'
 import { TextStylePanel } from '../textStylePanel/TextStylePanel.js'
@@ -6,6 +5,7 @@ import { BackgroundPanel } from '../backgroundPanel/BackgroundPanel.js'
 import styles from './Workspace.module.css'
 import { useSelection } from './customHooks/useSelection.js'
 import { useWorkspaceShortcuts } from './customHooks/useWorkspaceShortcuts.js'
+import { useBackgroundPanel } from './customHooks/useBackgroundPanel.js'
 
 type WorkspaceProps = {
     slides: Slide[]
@@ -18,13 +18,21 @@ function Workspace({ slides, activeSlideId }: WorkspaceProps) {
         activeSlideId,
     })
 
+    const showBackgroundPanel = Boolean(activeSlide) && selectedObjectIds.length === 0
+
+    const { previewColor, ...backgroundPanelProps } = useBackgroundPanel({
+        activeSlideId: activeSlide?.id ?? null,
+        background: activeSlide?.background ?? null,
+        isVisible: showBackgroundPanel,
+    })
+
     useWorkspaceShortcuts({
         selectedObjectIds,
         activeSlideId: activeSlide?.id ?? null,
         onDelete: clearSelection,
     })
 
-    const handleWorkspaceMouseDown = (e: React.MouseEvent) => {
+    const handleCanvasMouseDown = (e: React.MouseEvent) => {
         const target = e.target
         const isBackgroundClick =
             target === e.currentTarget ||
@@ -35,11 +43,9 @@ function Workspace({ slides, activeSlideId }: WorkspaceProps) {
         }
     }
 
-    const showBackgroundPanel = selectedObjectIds.length === 0
-
     return (
-        <div className={styles.workspace} onMouseDown={handleWorkspaceMouseDown}>
-            <div className={styles.canvasContainer}>
+        <div className={styles.workspace}>
+            <div className={styles.canvasContainer} onMouseDown={handleCanvasMouseDown}>
                 {activeSlide ? (
                     <SlideView
                         id="workspace-slide-view"
@@ -47,17 +53,15 @@ function Workspace({ slides, activeSlideId }: WorkspaceProps) {
                         readonly={false}
                         selectedObjectIds={selectedObjectIds}
                         onObjectSelect={handleSelect}
+                        previewBackgroundColor={previewColor}
                     />
                 ) : (
                     <div className={styles.emptyState}>Нет слайдов</div>
                 )}
             </div>
 
-            {activeSlide && showBackgroundPanel && (
-                <BackgroundPanel
-                    activeSlideId={activeSlide.id}
-                    background={activeSlide.background}
-                />
+            {showBackgroundPanel && (
+                <BackgroundPanel {...backgroundPanelProps} />
             )}
 
             {activeSlide && (
