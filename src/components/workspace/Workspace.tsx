@@ -6,6 +6,7 @@ import styles from './Workspace.module.css'
 import { useSelection } from './customHooks/useSelection.js'
 import { useWorkspaceShortcuts } from './customHooks/useWorkspaceShortcuts.js'
 import { useBackgroundPanel } from './customHooks/useBackgroundPanel.js'
+import { useTextStylePanel } from './customHooks/useTextStylePanel.js'
 
 type WorkspaceProps = {
     slides: Slide[]
@@ -24,6 +25,16 @@ function Workspace({ slides, activeSlideId }: WorkspaceProps) {
         activeSlideId: activeSlide?.id ?? null,
         background: activeSlide?.background ?? null,
         isVisible: showBackgroundPanel,
+    })
+
+    const {
+        isVisible: showTextStylePanel,
+        previewFontColor,
+        ...textStylePanelProps
+    } = useTextStylePanel({
+        selectedObjectIds,
+        activeSlideId: activeSlide?.id ?? null,
+        objects: activeSlide?.objects ?? [],
     })
 
     useWorkspaceShortcuts({
@@ -54,6 +65,7 @@ function Workspace({ slides, activeSlideId }: WorkspaceProps) {
                         selectedObjectIds={selectedObjectIds}
                         onObjectSelect={handleSelect}
                         previewBackgroundColor={previewColor}
+                        previewFontColor={previewFontColor}
                     />
                 ) : (
                     <div className={styles.emptyState}>Нет слайдов</div>
@@ -64,12 +76,8 @@ function Workspace({ slides, activeSlideId }: WorkspaceProps) {
                 <BackgroundPanel {...backgroundPanelProps} />
             )}
 
-            {activeSlide && (
-                <TextStylePanel
-                    activeSlideId={activeSlide.id}
-                    selectedObjectIds={selectedObjectIds}
-                    objects={activeSlide.objects}
-                />
+            {showTextStylePanel && (
+                <TextStylePanel {...textStylePanelProps} />
             )}
         </div>
     )

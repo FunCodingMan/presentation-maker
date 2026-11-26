@@ -23,16 +23,6 @@ type UseTextStylePanelProps = {
     objects: SlideObject[]
 }
 
-function setPreviewColor(objectId: string, color: string): void {
-    const el = document.getElementById(`workspace-object-${objectId}`)
-    el?.style.setProperty('--preview-font-color', color)
-}
-
-function clearPreviewColor(objectId: string): void {
-    const el = document.getElementById(`workspace-object-${objectId}`)
-    el?.style.removeProperty('--preview-font-color')
-}
-
 function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTextStylePanelProps) {
     const colorInputRef = useRef<HTMLInputElement>(null)
 
@@ -46,14 +36,12 @@ function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTex
 
     const [fontSizeInput, setFontSizeInput] = useState(String(style.fontSize))
     const [fontColor, setFontColor] = useState(style.fontColor)
+    const [previewFontColor, setPreviewFontColor] = useState<string | null>(null)
 
     useEffect(() => {
         setFontSizeInput(String(style.fontSize))
         setFontColor(style.fontColor)
-
-        return () => {
-            if (objectId) clearPreviewColor(objectId)
-        }
+        setPreviewFontColor(null)
     }, [objectId, style.fontSize, style.fontColor])
 
     const applyStyle = (updates: Partial<TextStyle>) => {
@@ -76,7 +64,7 @@ function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTex
             if (!(e.target instanceof HTMLInputElement)) return
             const finalColor = e.target.value
 
-            clearPreviewColor(objectId)
+            setPreviewFontColor(null)
             if (finalColor !== style.fontColor) {
                 applyStyle({ fontColor: finalColor })
             }
@@ -115,7 +103,7 @@ function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTex
 
     const handleFontColorChange = (color: string) => {
         setFontColor(color)
-        if (objectId) setPreviewColor(objectId, color)
+        setPreviewFontColor(color)
     }
 
     const handleFontFamilyChange = (fontFamily: string) => applyStyle({ fontFamily })
@@ -129,6 +117,7 @@ function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTex
 
     return {
         isVisible: selectedTextObject !== null,
+        previewFontColor,
         colorInputRef,
         fontFamily: style.fontFamily,
         fontSizeInput,

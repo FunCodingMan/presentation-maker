@@ -5,12 +5,12 @@ let currentViewModel: ViewModel | null = null
 let past: Presentation[] = []
 let future: Presentation[] = []
 
-let editorChangeHandler: (() => void) | null = null
+const editorChangeHandlers = new Set<() => void>()
 
 type Modifier<P = any> = (view: ViewModel, params: P) => ViewModel
 
 function notifyChange(): void {
-    editorChangeHandler?.()
+    editorChangeHandlers.forEach(handler => handler())
 }
 
 function setInitialState(presentation: Presentation): void {
@@ -85,8 +85,11 @@ function redo(): void {
     notifyChange()
 }
 
-function addEditorChangeHandler(handler: () => void): void {
-    editorChangeHandler = handler
+function addEditorChangeHandler(handler: () => void): () => void {
+    editorChangeHandlers.add(handler)
+    return () => {
+        editorChangeHandlers.delete(handler)
+    }
 }
 
 export {

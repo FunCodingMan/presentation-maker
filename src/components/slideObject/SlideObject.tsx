@@ -17,13 +17,19 @@ type SlideObjectProps = {
     dragOffset?: { dx: number; dy: number }
     onResizePointerDown?: (e: React.PointerEvent, objectId: string) => void
     resizeOffset?: { dw: number; dh: number }
+    previewFontColor?: string | null
 }
 
-type TextObjectProps = { object: TextObject; slideId: string; readonly?: boolean }
+type TextObjectProps = {
+    object: TextObject
+    slideId: string
+    readonly?: boolean
+    previewFontColor?: string | null
+}
 type ImageObjectProps = { object: ImageObject }
 type FigureObjectProps = { object: FigureObject }
 
-function TextObjectComponent({ object, slideId, readonly }: TextObjectProps) {
+function TextObjectComponent({ object, slideId, readonly, previewFontColor }: TextObjectProps) {
     const plainText = object.spans.map(span => span.text).join('')
     const baseStyle = object.spans[0]?.style
     const styleArray = baseStyle?.fontStyle || []
@@ -36,7 +42,7 @@ function TextObjectComponent({ object, slideId, readonly }: TextObjectProps) {
         textAlign: object.textLayout,
         fontFamily: baseStyle?.fontFamily,
         fontSize: `${baseStyle?.fontSize || 24}px`,
-        color: `var(--preview-font-color, ${baseStyle?.fontColor || '#000000'})`,
+        color: previewFontColor ?? baseStyle?.fontColor ?? '#000000',
         fontWeight: styleArray.includes('bold') ? 'bold' : 'normal',
         fontStyle: styleArray.includes('italic') ? 'italic' : 'normal',
         textDecorationLine: decorations.length > 0 ? decorations.join(' ') : 'none',
@@ -101,7 +107,18 @@ function FigureObjectComponent({ object }: FigureObjectProps) {
     )
 }
 
-function SlideObject({ object, slideId, readonly, isSelected, onSelect, onDragPointerDown, dragOffset = { dx: 0, dy: 0 }, onResizePointerDown, resizeOffset = { dw: 0, dh: 0 } }: SlideObjectProps) {
+function SlideObject({
+    object,
+    slideId,
+    readonly,
+    isSelected,
+    onSelect,
+    onDragPointerDown,
+    dragOffset = { dx: 0, dy: 0 },
+    onResizePointerDown,
+    resizeOffset = { dw: 0, dh: 0 },
+    previewFontColor,
+}: SlideObjectProps) {
     const handlePointerDown = (e: React.PointerEvent) => {
         if (e.defaultPrevented || readonly) return
 
@@ -132,8 +149,7 @@ function SlideObject({ object, slideId, readonly, isSelected, onSelect, onDragPo
             onSelect(object.id, false)
         }
     }
-    //TODO: сделать изменение размера через scale transform
-    //TODO: синяя кайма не должна увеличиваться вместе с объектом
+
     const isText = object.type === 'text'
     const scaleX = object.size.width > 0 ? (object.size.width + resizeOffset.dw) / object.size.width : 1
     const scaleY = object.size.height > 0 ? (object.size.height + resizeOffset.dh) / object.size.height : 1
@@ -157,19 +173,25 @@ function SlideObject({ object, slideId, readonly, isSelected, onSelect, onDragPo
         width: isText ? '100%' : `${object.size.width + resizeOffset.dw}px`,
         height: isText ? '100%' : `${object.size.height + resizeOffset.dh}px`,
     }
-    
+
     const wrapperClass = `${styles.objectWrapper} ${isSelected ? styles.objectWrapperSelected : ''}`
 
     return (
         <div
-            id={!readonly ? `workspace-object-${object.id}` : undefined}
             onPointerDown={handlePointerDown}
             onClick={handleClick}
             className={wrapperClass}
             style={dynamicWrapperStyle}
         >
             <div style={contentScaleStyle}>
-                {object.type === 'text' && <TextObjectComponent object={object} slideId={slideId} readonly={readonly} />}
+                {object.type === 'text' && (
+                    <TextObjectComponent
+                        object={object}
+                        slideId={slideId}
+                        readonly={readonly}
+                        previewFontColor={previewFontColor}
+                    />
+                )}
                 {object.type === 'image' && <ImageObjectComponent object={object} />}
                 {object.type === 'figure' && <FigureObjectComponent object={object} />}
             </div>
@@ -180,7 +202,6 @@ function SlideObject({ object, slideId, readonly, isSelected, onSelect, onDragPo
                         className={styles.resizeHandle}
                         onPointerDown={(e) => {
                             e.preventDefault()
-                            e.stopPropagation()
                             e.currentTarget.setPointerCapture(e.pointerId)
                             onResizePointerDown?.(e, object.id)
                         }}

@@ -12,6 +12,7 @@ type SlideViewProps = {
     onObjectSelect?: (objectId: string, isShiftPressed: boolean) => void
     id?: string
     previewBackgroundColor?: string | null
+    previewFontColor?: string | null
 }
 
 function SlideView({
@@ -21,6 +22,7 @@ function SlideView({
     onObjectSelect,
     id,
     previewBackgroundColor = null,
+    previewFontColor = null
 }: SlideViewProps) {
     const { handleDragPointerDown, dragOffset } = useObjectDrag({
         selectedObjectIds,
@@ -82,6 +84,7 @@ function SlideView({
                         dragOffset={isSelected ? dragOffset : undefined}
                         onResizePointerDown={handleResizePointerDown}
                         resizeOffset={isSelected ? resizeOffset : undefined}
+                        previewFontColor={isSelected ? previewFontColor : undefined}
                     />
                 )
             })}

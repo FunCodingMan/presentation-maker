@@ -1,7 +1,22 @@
-import type { useBackgroundPanel } from '../workspace/customHooks/useBackgroundPanel.js'
+import type { ChangeEvent, RefObject } from 'react'
 import styles from './BackgroundPanel.module.css'
 
-type BackgroundPanelProps = Omit<ReturnType<typeof useBackgroundPanel>, 'previewColor'>
+type BackgroundPanelProps = {
+    colorInputRef: RefObject<HTMLInputElement | null>
+    localColor: string
+    handleColorChange: (color: string) => void
+    handleClear: () => void
+    handleImageUpload: (e: ChangeEvent<HTMLInputElement>) => void
+    gradType: 'linear' | 'radial'
+    setGradType: (type: 'linear' | 'radial') => void
+    gradColor1: string
+    setGradColor1: (color: string) => void
+    gradColor2: string
+    setGradColor2: (color: string) => void
+    gradAngle: number
+    setGradAngle: (angle: number) => void
+    handleGradientChange: () => void
+}
 
 export function BackgroundPanel({
     colorInputRef,

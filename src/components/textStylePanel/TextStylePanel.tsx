@@ -1,11 +1,23 @@
-import { useTextStylePanel, MIN_FONT_SIZE, MAX_FONT_SIZE } from '../workspace/customHooks/useTextStylePanel.js'
-import type { TextStyle, SlideObject } from '../../model/types/objects.js'
+import type { CSSProperties, KeyboardEvent, RefObject } from 'react'
+import { MIN_FONT_SIZE, MAX_FONT_SIZE } from '../workspace/customHooks/useTextStylePanel.js'
+import type { TextStyle } from '../../model/types/objects.js'
 import styles from './TextStylePanel.module.css'
 
+type FontStyleItem = TextStyle['fontStyle'][number]
+
 type TextStylePanelProps = {
-    activeSlideId: string | null
-    selectedObjectIds: string[]
-    objects: SlideObject[]
+    colorInputRef: RefObject<HTMLInputElement | null>
+    fontFamily: string
+    fontSizeInput: string
+    fontColor: string
+    fontStyle: TextStyle['fontStyle']
+    handleFontFamilyChange: (fontFamily: string) => void
+    handleFontSizeInputChange: (raw: string) => void
+    handleFontSizeBlur: () => void
+    handleFontSizeKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void
+    handleFontSizeStep: (delta: number) => void
+    handleFontColorChange: (color: string) => void
+    handleFontStyleToggle: (item: FontStyleItem) => void
 }
 
 const FONT_FAMILIES = [
@@ -14,10 +26,10 @@ const FONT_FAMILIES = [
 ]
 
 type StyleButton = {
-    key: TextStyle['fontStyle'][number]
+    key: FontStyleItem
     label: string
     title: string
-    iconStyle: React.CSSProperties
+    iconStyle: CSSProperties
 }
 
 const STYLE_BUTTONS: StyleButton[] = [
@@ -47,33 +59,26 @@ const STYLE_BUTTONS: StyleButton[] = [
     },
 ]
 
-function TextStylePanel({ activeSlideId, selectedObjectIds, objects }: TextStylePanelProps) {
-    const {
-        isVisible,
-        colorInputRef,
-        fontFamily,
-        fontSizeInput,
-        fontColor,
-        fontStyle,
-        handleFontFamilyChange,
-        handleFontSizeInputChange,
-        handleFontSizeBlur,
-        handleFontSizeKeyDown,
-        handleFontSizeStep,
-        handleFontColorChange,
-        handleFontStyleToggle,
-    } = useTextStylePanel({ selectedObjectIds, activeSlideId, objects })
-
-    if (!isVisible) return null
-
+function TextStylePanel({
+    colorInputRef,
+    fontFamily,
+    fontSizeInput,
+    fontColor,
+    fontStyle,
+    handleFontFamilyChange,
+    handleFontSizeInputChange,
+    handleFontSizeBlur,
+    handleFontSizeKeyDown,
+    handleFontSizeStep,
+    handleFontColorChange,
+    handleFontStyleToggle,
+}: TextStylePanelProps) {
     const fontOptions = FONT_FAMILIES.includes(fontFamily)
         ? FONT_FAMILIES
         : [fontFamily, ...FONT_FAMILIES]
 
     return (
-        <div
-            className={styles.panel}
-        >
+        <div className={styles.panel}>
             <h3 className={styles.title}>Свойства текста</h3>
 
             <div className={styles.field}>
