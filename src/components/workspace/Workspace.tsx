@@ -30,6 +30,7 @@ function Workspace({ slides, activeSlideId }: WorkspaceProps) {
     const {
         isVisible: showTextStylePanel,
         previewFontColor,
+        previewFontSize,
         ...textStylePanelProps
     } = useTextStylePanel({
         selectedObjectIds,
@@ -66,6 +67,7 @@ function Workspace({ slides, activeSlideId }: WorkspaceProps) {
                         onObjectSelect={handleSelect}
                         previewBackgroundColor={previewColor}
                         previewFontColor={previewFontColor}
+                        previewFontSize={previewFontSize}
                     />
                 ) : (
                     <div className={styles.emptyState}>Нет слайдов</div>

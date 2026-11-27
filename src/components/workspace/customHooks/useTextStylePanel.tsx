@@ -37,11 +37,13 @@ function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTex
     const [fontSizeInput, setFontSizeInput] = useState(String(style.fontSize))
     const [fontColor, setFontColor] = useState(style.fontColor)
     const [previewFontColor, setPreviewFontColor] = useState<string | null>(null)
+    const [previewFontSize, setPreviewFontSize] = useState<number | null>(null)
 
     useEffect(() => {
         setFontSizeInput(String(style.fontSize))
         setFontColor(style.fontColor)
         setPreviewFontColor(null)
+        setPreviewFontSize(null)
     }, [objectId, style.fontSize, style.fontColor])
 
     const applyStyle = (updates: Partial<TextStyle>) => {
@@ -77,6 +79,7 @@ function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTex
     const commitFontSize = (value: number) => {
         const clamped = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, value))
         setFontSizeInput(String(clamped))
+        setPreviewFontSize(null)
         if (clamped !== style.fontSize) {
             applyStyle({ fontSize: clamped })
         }
@@ -84,12 +87,20 @@ function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTex
 
     const handleFontSizeInputChange = (raw: string) => {
         setFontSizeInput(raw)
+
+        const parsed = Number(raw)
+        if (raw.trim() !== '' && !Number.isNaN(parsed) && parsed >= MIN_FONT_SIZE && parsed <= MAX_FONT_SIZE) {
+            setPreviewFontSize(parsed)
+        } else {
+            setPreviewFontSize(null)
+        }
     }
 
     const handleFontSizeBlur = () => {
         const parsed = Number(fontSizeInput)
         if (fontSizeInput.trim() === '' || Number.isNaN(parsed)) {
             setFontSizeInput(String(style.fontSize))
+            setPreviewFontSize(null)
             return
         }
         commitFontSize(parsed)
@@ -107,7 +118,9 @@ function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTex
     }
 
     const handleFontFamilyChange = (fontFamily: string) => applyStyle({ fontFamily })
-    const handleFontSizeStep = (delta: number) => commitFontSize(style.fontSize + delta)
+    const handleFontSizeStep = (delta: number) => {
+        commitFontSize((previewFontSize ?? style.fontSize) + delta)
+    }
     const handleFontStyleToggle = (item: FontStyle) => {
         const fontStyle = style.fontStyle.includes(item)
             ? style.fontStyle.filter(s => s !== item)
@@ -118,6 +131,7 @@ function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTex
     return {
         isVisible: selectedTextObject !== null,
         previewFontColor,
+        previewFontSize,
         colorInputRef,
         fontFamily: style.fontFamily,
         fontSizeInput,

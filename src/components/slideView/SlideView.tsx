@@ -4,7 +4,6 @@ import { SlideObject } from '../slideObject/SlideObject.js'
 import { useObjectDrag } from '../workspace/customHooks/useObjectDrag.js'
 import { useObjectResize } from '../workspace/customHooks/useObjectResize.js'
 
-
 type SlideViewProps = {
     slide: Slide
     readonly?: boolean
@@ -13,6 +12,7 @@ type SlideViewProps = {
     id?: string
     previewBackgroundColor?: string | null
     previewFontColor?: string | null
+    previewFontSize?: number | null
 }
 
 function SlideView({
@@ -22,7 +22,8 @@ function SlideView({
     onObjectSelect,
     id,
     previewBackgroundColor = null,
-    previewFontColor = null
+    previewFontColor = null,
+    previewFontSize = null,
 }: SlideViewProps) {
     const { handleDragPointerDown, dragOffset } = useObjectDrag({
         selectedObjectIds,
@@ -35,7 +36,6 @@ function SlideView({
         activeSlideId: slide.id,
         objects: slide.objects,
     })
-    
 
     let backgroundStyles: React.CSSProperties = {}
 
@@ -85,6 +85,7 @@ function SlideView({
                         onResizePointerDown={handleResizePointerDown}
                         resizeOffset={isSelected ? resizeOffset : undefined}
                         previewFontColor={isSelected ? previewFontColor : undefined}
+                        previewFontSize={isSelected ? previewFontSize : undefined}
                     />
                 )
             })}

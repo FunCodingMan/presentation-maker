@@ -18,6 +18,7 @@ type SlideObjectProps = {
     onResizePointerDown?: (e: React.PointerEvent, objectId: string) => void
     resizeOffset?: { dw: number; dh: number }
     previewFontColor?: string | null
+    previewFontSize?: number | null
 }
 
 type TextObjectProps = {
@@ -25,11 +26,18 @@ type TextObjectProps = {
     slideId: string
     readonly?: boolean
     previewFontColor?: string | null
+    previewFontSize?: number | null
 }
 type ImageObjectProps = { object: ImageObject }
 type FigureObjectProps = { object: FigureObject }
 
-function TextObjectComponent({ object, slideId, readonly, previewFontColor }: TextObjectProps) {
+function TextObjectComponent({
+    object,
+    slideId,
+    readonly,
+    previewFontColor,
+    previewFontSize,
+}: TextObjectProps) {
     const plainText = object.spans.map(span => span.text).join('')
     const baseStyle = object.spans[0]?.style
     const styleArray = baseStyle?.fontStyle || []
@@ -41,7 +49,7 @@ function TextObjectComponent({ object, slideId, readonly, previewFontColor }: Te
     const textObjectStyle: React.CSSProperties = {
         textAlign: object.textLayout,
         fontFamily: baseStyle?.fontFamily,
-        fontSize: `${baseStyle?.fontSize || 24}px`,
+        fontSize: `${previewFontSize ?? baseStyle?.fontSize ?? 24}px`,
         color: previewFontColor ?? baseStyle?.fontColor ?? '#000000',
         fontWeight: styleArray.includes('bold') ? 'bold' : 'normal',
         fontStyle: styleArray.includes('italic') ? 'italic' : 'normal',
@@ -118,6 +126,7 @@ function SlideObject({
     onResizePointerDown,
     resizeOffset = { dw: 0, dh: 0 },
     previewFontColor,
+    previewFontSize,
 }: SlideObjectProps) {
     const handlePointerDown = (e: React.PointerEvent) => {
         if (e.defaultPrevented || readonly) return
@@ -190,6 +199,7 @@ function SlideObject({
                         slideId={slideId}
                         readonly={readonly}
                         previewFontColor={previewFontColor}
+                        previewFontSize={previewFontSize}
                     />
                 )}
                 {object.type === 'image' && <ImageObjectComponent object={object} />}
