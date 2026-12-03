@@ -1,23 +1,16 @@
 import { createRoot } from 'react-dom/client'
+import { Provider } from 'react-redux'
 import { App } from './components/app/App.js'
-import { addEditorChangeHandler, setInitialState, getState } from './editor.js'
+import { store } from './store/index.js'
+import { setPresentation } from './store/slices/presentationSlice.js'
 import { createTestPresentation } from './data.js'
 
-const initialData = createTestPresentation()
-setInitialState(initialData)
+store.dispatch(setPresentation(createTestPresentation()))
 
 const root = createRoot(document.getElementById('root')!)
 
-function renderApp(): void {
-  const viewModel = getState()
-
-  if (viewModel) {
-    root.render(<App presentation={viewModel.presentation} viewModel={viewModel} />)
-  }
-}
-
-renderApp()
-
-addEditorChangeHandler(() => {
-  renderApp()
-})
+root.render(
+  <Provider store={store}>
+    <App />
+  </Provider>
+)

@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
-import { Size, SlideObject } from "../../../model/types/objects"
-import { ObjectSizeUpdate, resizeObjects } from "../../../model/functions/objects"
-import { dispatch } from "../../../editor"
-import { modifyPresentation } from "../../../viewmodel/functions/navigation"
-import { modifySlide } from "../../../model/functions/presentation"
+import { Size, SlideObject } from "../../../model/types/objects.js"
+import { ObjectSizeUpdate } from "../../../model/functions/objects.js"
+import { useAppDispatch } from "../../../store/hooks.js"
+import { resizeObjects } from "../../../store/slices/presentationSlice.js"
 
 type UseObjectResizeProps = {
     selectedObjectIds: string[],
@@ -14,6 +13,7 @@ type UseObjectResizeProps = {
 type InitialSizesMap = Map<string, Size>
 
 function useObjectResize({selectedObjectIds, activeSlideId, objects}: UseObjectResizeProps) {
+    const dispatch = useAppDispatch()
     const [resizeOffset, setResizeOffset] = useState<{dw: number, dh: number}>({dw: 0, dh: 0})
     const resizeRef = useRef<{
         isResizing: boolean
@@ -89,14 +89,10 @@ function useObjectResize({selectedObjectIds, activeSlideId, objects}: UseObjectR
                 })
             })
 
-            dispatch(modifyPresentation, {
-                operation: modifySlide,
-                args: {
-                    slideId: activeSlideId,
-                    operation: resizeObjects,
-                    args: { updates }
-                }
-            })
+            dispatch(resizeObjects({
+                slideId: activeSlideId,
+                updates,
+            }))
 
             resizeRef.current.isResizing = false;
             setResizeOffset({dw: 0, dh: 0})
@@ -108,7 +104,7 @@ function useObjectResize({selectedObjectIds, activeSlideId, objects}: UseObjectR
             document.removeEventListener('pointermove', handlePointerMove)
             document.removeEventListener('pointerup', handlePointerUp)
         }
-    }, [activeSlideId])
+    }, [activeSlideId, dispatch])
 
     return { handleResizePointerDown, resizeOffset }
 }

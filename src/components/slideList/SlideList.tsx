@@ -1,16 +1,17 @@
-import type { Presentation } from '../../model/types/presentation.js'
 import { SlideView } from '../slideView/SlideView.js'
-import { dispatch } from '../../editor.js'
 import { Slide } from '../../model/types/slide.js'
-import { setActiveSlideId } from '../../viewmodel/functions/navigation.js'
+import { useAppDispatch } from '../../store/hooks.js'
+import { setActiveSlide } from '../../store/slices/presentationSlice.js'
 import styles from './SlideList.module.css'
 
 type SlideListProps = {
     slides: Slide[]
     activeSlideId: string | null
 }
-//TODO: список слайдов в пропс
+
 function SlideList({ slides, activeSlideId }: SlideListProps) {
+    const dispatch = useAppDispatch()
+
     return (
         <div className={styles.slideList}>
             {slides.map((slide, index) => {
@@ -20,7 +21,7 @@ function SlideList({ slides, activeSlideId }: SlideListProps) {
                     <div 
                         key={slide.id} 
                         className={styles.slideItem}
-                        onClick={() => dispatch(setActiveSlideId, slide.id)}
+                        onClick={() => dispatch(setActiveSlide(slide.id))}
                     >
                         <span className={styles.slideNumber}>{index + 1}</span>
                         <div 

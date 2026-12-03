@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { TextStyle, SlideObject } from '../../../model/types/objects.js'
-import { dispatch } from '../../../editor.js'
-import { modifyPresentation } from '../../../viewmodel/functions/navigation.js'
-import { modifySlide } from '../../../model/functions/presentation.js'
-import { updateTextObjectStyle } from '../../../model/functions/objects.js'
+import { useAppDispatch } from '../../../store/hooks.js'
+import { updateTextObjectStyle } from '../../../store/slices/presentationSlice.js'
 
 const DEFAULT_STYLE: TextStyle = {
     fontFamily: 'Arial',
@@ -24,6 +22,7 @@ type UseTextStylePanelProps = {
 }
 
 function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTextStylePanelProps) {
+    const dispatch = useAppDispatch()
     const colorInputRef = useRef<HTMLInputElement>(null)
 
     const foundObj = activeSlideId && selectedObjectIds.length === 1
@@ -48,14 +47,11 @@ function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTex
 
     const applyStyle = (updates: Partial<TextStyle>) => {
         if (!objectId || !activeSlideId) return
-        dispatch(modifyPresentation, {
-            operation: modifySlide,
-            args: {
-                slideId: activeSlideId,
-                operation: updateTextObjectStyle,
-                args: { objectId, newTextStyle: { ...style, ...updates } },
-            },
-        })
+        dispatch(updateTextObjectStyle({
+            slideId: activeSlideId,
+            objectId,
+            newTextStyle: { ...style, ...updates },
+        }))
     }
 
     useEffect(() => {

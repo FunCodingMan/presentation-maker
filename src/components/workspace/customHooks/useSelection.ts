@@ -1,26 +1,20 @@
-import { useState, useEffect } from 'react'
-import { SlideObject } from '../../../model/types/objects'
+import { useAppDispatch, useAppSelector } from '../../../store/hooks.js'
+import { getSelectedObjectIds } from '../../../store/slices/selectors.js'
+import {
+    clearSelection as clearSelectionAction,
+    setSelectedObjects,
+    toggleSelectObject,
+} from '../../../store/slices/presentationSlice.js'
 
-type UseSelectionProps = {
-    activeSlideId: string | null,
-}
+function useSelection() {
+    const selectedObjectIds = useAppSelector(getSelectedObjectIds)
+    const dispatch = useAppDispatch()
 
-function useSelection({ activeSlideId }: UseSelectionProps) {
-    const [selectedObjectIds, setSelectedObjectIds] = useState<string[]>([])
-
-    useEffect(() => {
-        setSelectedObjectIds([])
-    }, [activeSlideId])
-     
-    const handleSelect = (objectId: string, isShiftPressed: boolean, ) => {
+    const handleSelect = (objectId: string, isShiftPressed: boolean) => {
         if (isShiftPressed) {
-            setSelectedObjectIds(prev =>
-                prev.includes(objectId)
-                    ? prev.filter(id => id !== objectId)
-                    : [...prev, objectId]
-            )
+            dispatch(toggleSelectObject(objectId))
         } else {
-            setSelectedObjectIds([objectId])
+            dispatch(setSelectedObjects([objectId]))
         }
     }
 
@@ -28,7 +22,7 @@ function useSelection({ activeSlideId }: UseSelectionProps) {
         if (document.activeElement instanceof HTMLElement) {
             document.activeElement.blur()
         }
-        setSelectedObjectIds([])
+        dispatch(clearSelectionAction())
     }
 
     return { selectedObjectIds, handleSelect, clearSelection }

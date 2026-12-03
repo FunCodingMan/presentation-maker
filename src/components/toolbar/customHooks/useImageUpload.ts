@@ -1,8 +1,7 @@
 import { useCallback, useRef } from 'react'
-import { dispatch } from '../../../editor.js'
-import { modifyPresentation } from '../../../viewmodel/functions/navigation.js'
-import { modifySlide, generateId } from '../../../model/functions/presentation.js'
-import { addImageObject } from '../../../model/functions/objects.js'
+import { generateId } from '../../../model/functions/presentation.js'
+import { useAppDispatch } from '../../../store/hooks.js'
+import { addImageObject } from '../../../store/slices/presentationSlice.js'
 
 type UseImageUploadProps = {
     activeSlideId: string | null
@@ -10,6 +9,7 @@ type UseImageUploadProps = {
 
 function useImageUpload({ activeSlideId }: UseImageUploadProps) {
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const dispatch = useAppDispatch()
 
     const chooseFile = useCallback(() => {
         fileInputRef.current?.click()
@@ -28,27 +28,23 @@ function useImageUpload({ activeSlideId }: UseImageUploadProps) {
 
         reader.onload = (event) => {
             const url = event.target?.result
-            if (!url) return
+            if (typeof url !== 'string') return
 
-            dispatch(modifyPresentation, {
-                operation: modifySlide,
+            dispatch(addImageObject({
+                slideId: activeSlideId,
                 args: {
-                    slideId: activeSlideId,
-                    operation: addImageObject,
-                    args: {
-                        id: generateId(),
-                        url,
-                        position: { x: 200, y: 150 },
-                        size: { width: 300, height: 200 },
-                        filters: {},
-                    },
+                    id: generateId(),
+                    url,
+                    position: { x: 200, y: 150 },
+                    size: { width: 300, height: 200 },
+                    filters: {},
                 },
-            })
+            }))
         }
 
         reader.readAsDataURL(file)
         e.target.value = ''
-    }, [activeSlideId])
+    }, [activeSlideId, dispatch])
 
     return {
         fileInputRef,

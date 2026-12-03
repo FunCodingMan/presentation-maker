@@ -15,9 +15,7 @@ type WorkspaceProps = {
 
 function Workspace({ slides, activeSlideId }: WorkspaceProps) {
     const activeSlide = slides.find(slide => slide.id === activeSlideId) || slides[0]
-    const { selectedObjectIds, handleSelect, clearSelection } = useSelection({
-        activeSlideId,
-    })
+    const { selectedObjectIds, handleSelect, clearSelection } = useSelection()
 
     const showBackgroundPanel = Boolean(activeSlide) && selectedObjectIds.length === 0
 

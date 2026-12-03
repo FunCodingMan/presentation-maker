@@ -1,10 +1,8 @@
 import type { SlideObject, TextObject, ImageObject, FigureObject } from '../../model/types/objects.js'
 import { TextInput } from '../common/textInput/TextInput.js'
-import { dispatch } from '../../editor.js'
-import { modifySlide } from '../../model/functions/presentation.js'
-import { updateTextContent } from '../../model/functions/objects.js'
+import { useAppDispatch } from '../../store/hooks.js'
+import { updateTextContent } from '../../store/slices/presentationSlice.js'
 import styles from './SlideObject.module.css'
-import { modifyPresentation } from '../../viewmodel/functions/navigation.js'
 import React from 'react'
 
 type SlideObjectProps = {
@@ -38,6 +36,7 @@ function TextObjectComponent({
     previewFontColor,
     previewFontSize,
 }: TextObjectProps) {
+    const dispatch = useAppDispatch()
     const plainText = object.spans.map(span => span.text).join('')
     const baseStyle = object.spans[0]?.style
     const styleArray = baseStyle?.fontStyle || []
@@ -57,14 +56,11 @@ function TextObjectComponent({
     }
 
     const handleTextChange = (newText: string) => {
-        dispatch(modifyPresentation, {
-            operation: modifySlide,
-            args: {
-                slideId,
-                operation: updateTextContent,
-                args: { objectId: object.id, newText },
-            },
-        })
+        dispatch(updateTextContent({
+            slideId,
+            objectId: object.id,
+            newText,
+        }))
     }
 
     return (

@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
-import { dispatch } from '../../../editor.js'
-import { modifyPresentation } from '../../../viewmodel/functions/navigation.js'
-import { modifySlide } from '../../../model/functions/presentation.js'
-import { removeObjects, bringToFront, sendToBack } from '../../../model/functions/objects.js'
+import { useAppDispatch } from '../../../store/hooks.js'
+import {
+    bringToFront,
+    removeObjects,
+    sendToBack,
+} from '../../../store/slices/presentationSlice.js'
 
 type UseWorkspaceShortcutsProps = {
     selectedObjectIds: string[]
@@ -11,6 +13,8 @@ type UseWorkspaceShortcutsProps = {
 }
 
 export function useWorkspaceShortcuts({ selectedObjectIds, activeSlideId, onDelete }: UseWorkspaceShortcutsProps) {
+    const dispatch = useAppDispatch()
+
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             const activeElement = document.activeElement
@@ -25,43 +29,31 @@ export function useWorkspaceShortcuts({ selectedObjectIds, activeSlideId, onDele
             if (isTyping) return
 
             if ((e.key === 'Delete' || e.key === 'Backspace') && selectedObjectIds.length > 0 && activeSlideId) {
-                dispatch(modifyPresentation, {
-                    operation: modifySlide,
-                    args: {
-                        slideId: activeSlideId,
-                        operation: removeObjects,
-                        args: { objectIds: selectedObjectIds },
-                    },
-                })
+                dispatch(removeObjects({
+                    slideId: activeSlideId,
+                    objectIds: selectedObjectIds,
+                }))
                 onDelete()
             }
 
             if ((e.key === ']' || e.key === 'ArrowUp') && e.ctrlKey && selectedObjectIds.length > 0 && activeSlideId) {
                 e.preventDefault()
-                dispatch(modifyPresentation, {
-                    operation: modifySlide,
-                    args: {
-                        slideId: activeSlideId,
-                        operation: bringToFront,
-                        args: { objectId: selectedObjectIds[0] },
-                    },
-                })
+                dispatch(bringToFront({
+                    slideId: activeSlideId,
+                    objectId: selectedObjectIds[0],
+                }))
             }
 
             if ((e.key === '[' || e.key === 'ArrowDown') && e.ctrlKey && selectedObjectIds.length > 0 && activeSlideId) {
                 e.preventDefault()
-                dispatch(modifyPresentation, {
-                    operation: modifySlide,
-                    args: {
-                        slideId: activeSlideId,
-                        operation: sendToBack,
-                        args: { objectId: selectedObjectIds[0] },
-                    },
-                })
+                dispatch(sendToBack({
+                    slideId: activeSlideId,
+                    objectId: selectedObjectIds[0],
+                }))
             }
         }
 
         window.addEventListener('keydown', handleKeyDown)
         return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [selectedObjectIds, activeSlideId, onDelete])
+    }, [selectedObjectIds, activeSlideId, onDelete, dispatch])
 }

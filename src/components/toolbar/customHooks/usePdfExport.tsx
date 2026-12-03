@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Provider } from 'react-redux'
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
 import { SlideView } from '../../slideView/SlideView.js'
 import type { Presentation } from '../../../model/types/presentation.js'
+import { store } from '../../../store/index.js'
 
 const SLIDE_WIDTH = 1000
 const SLIDE_HEIGHT = 562
@@ -29,7 +31,11 @@ function usePdfExport() {
         ))
 
         const tempRoot = createRoot(document.getElementById('exportToPdfRoot')!)
-        await tempRoot.render(newSlidesArray)
+        await tempRoot.render(
+            <Provider store={store}>
+                {newSlidesArray}
+            </Provider>
+        )
 
         const slideElements = document.querySelectorAll('.slide-canvas')
 

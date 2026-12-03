@@ -1,14 +1,12 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { dispatch } from '../../../editor.js'
-import { modifyPresentation } from '../../../viewmodel/functions/navigation.js'
-import { modifySlide } from '../../../model/functions/presentation.js'
-import type { Background } from '../../../model/types/slide.js'
+import { useAppDispatch } from '../../../store/hooks.js'
 import {
-    setSlideBackgroundColor,
-    setSlideBackgroundImage,
-    setSlideBackgroundGradient,
     clearSlideBackground,
-} from '../../../model/functions/slide.js'
+    setSlideBackgroundColor,
+    setSlideBackgroundGradient,
+    setSlideBackgroundImage,
+} from '../../../store/slices/presentationSlice.js'
+import type { Background } from '../../../model/types/slide.js'
 
 type UseBackgroundPanelProps = {
     activeSlideId: string | null
@@ -21,6 +19,7 @@ export function useBackgroundPanel({
     background,
     isVisible,
 }: UseBackgroundPanelProps) {
+    const dispatch = useAppDispatch()
     const colorInputRef = useRef<HTMLInputElement>(null)
     const [previewColor, setPreviewColor] = useState<string | null>(null)
 
@@ -58,13 +57,10 @@ export function useBackgroundPanel({
         }
     }, [isVisible, activeSlideId])
 
-    const updateBg = useCallback((operation: any, args?: any) => {
+    const commitColor = useCallback((color: string) => {
         if (!activeSlideId) return
-        dispatch(modifyPresentation, {
-            operation: modifySlide,
-            args: { slideId: activeSlideId, operation, args },
-        })
-    }, [activeSlideId])
+        dispatch(setSlideBackgroundColor({ slideId: activeSlideId, color }))
+    }, [activeSlideId, dispatch])
 
     const handleColorChange = (color: string) => {
         setLocalColor(color)
@@ -78,35 +74,42 @@ export function useBackgroundPanel({
         const handleNativeChange = (e: Event) => {
             const finalColor = (e.target as HTMLInputElement).value
             setPreviewColor(null)
-            updateBg(setSlideBackgroundColor, finalColor)
+            commitColor(finalColor)
         }
 
         input.addEventListener('change', handleNativeChange)
         return () => input.removeEventListener('change', handleNativeChange)
-    }, [isVisible, updateBg])
+    }, [isVisible, commitColor])
 
-    const handleClear = () => updateBg(clearSlideBackground)
+    const handleClear = () => {
+        if (!activeSlideId) return
+        dispatch(clearSlideBackground({ slideId: activeSlideId }))
+    }
 
     const handleGradientChange = () => {
-        updateBg(setSlideBackgroundGradient, {
+        if (!activeSlideId) return
+        dispatch(setSlideBackgroundGradient({
+            slideId: activeSlideId,
             colors: [gradColor1, gradColor2],
             angle: gradAngle,
             gradientType: gradType,
-        })
+        }))
     }
 
     const handleImageUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
-        if (!file || !file.type.startsWith('image/')) return
+        if (!file || !file.type.startsWith('image/') || !activeSlideId) return
 
         const reader = new FileReader()
         reader.onload = (event) => {
             const src = event.target?.result as string
-            if (src) updateBg(setSlideBackgroundImage, src)
+            if (src) {
+                dispatch(setSlideBackgroundImage({ slideId: activeSlideId, src }))
+            }
         }
         reader.readAsDataURL(file)
         e.target.value = ''
-    }, [updateBg])
+    }, [activeSlideId, dispatch])
 
     return {
         previewColor,

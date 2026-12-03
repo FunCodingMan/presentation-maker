@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { dispatch } from '../../../editor.js'
-import { modifyPresentation } from '../../../viewmodel/functions/navigation.js'
-import { modifySlide } from '../../../model/functions/presentation.js'
-import { moveObjects } from '../../../model/functions/objects.js'
 import { SlideObject } from '../../../model/types/objects.js'
 import { Point } from '../../../model/types/objects.js'
+import { useAppDispatch } from '../../../store/hooks.js'
+import { moveObjects } from '../../../store/slices/presentationSlice.js'
 
 type ObjectPositionUpdate = { objectId: string; position: Point }
 
@@ -15,6 +13,7 @@ type UseObjectDragProps = {
 }
 
 function useObjectDrag({ selectedObjectIds, activeSlideId, objects }: UseObjectDragProps) {
+    const dispatch = useAppDispatch()
     const [dragOffset, setDragOffset] = useState<{ dx: number; dy: number }>({ dx: 0, dy: 0 })
     const dragRef = useRef<{
         isDragging: boolean
@@ -91,14 +90,10 @@ function useObjectDrag({ selectedObjectIds, activeSlideId, objects }: UseObjectD
                     })
                 })
 
-                dispatch(modifyPresentation, {
-                    operation: modifySlide,
-                    args: {
-                        slideId: activeSlideId,
-                        operation: moveObjects,
-                        args: { updates },
-                    },
-                })
+                dispatch(moveObjects({
+                    slideId: activeSlideId,
+                    updates,
+                }))
             }
 
             dragRef.current.isDragging = false
@@ -111,7 +106,7 @@ function useObjectDrag({ selectedObjectIds, activeSlideId, objects }: UseObjectD
             document.removeEventListener('pointermove', handlePointerMove)
             document.removeEventListener('pointerup', handlePointerUp)
         }
-    }, [activeSlideId])
+    }, [activeSlideId, dispatch])
 
     return { handleDragPointerDown, dragOffset }
 }

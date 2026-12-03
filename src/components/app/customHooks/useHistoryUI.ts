@@ -1,11 +1,6 @@
-import { useState, useEffect } from 'react'
-import {
-    undo,
-    redo,
-    getCanUndo,
-    getCanRedo,
-    addEditorChangeHandler,
-} from '../../../editor.js'
+import { useAppDispatch, useAppSelector } from '../../../store/hooks.js'
+import { getCanRedo, getCanUndo } from '../../../store/slices/selectors.js'
+import { redo, undo } from '../../../store/thunks/history.js'
 
 type HistoryUI = {
     canUndo: boolean
@@ -15,24 +10,15 @@ type HistoryUI = {
 }
 
 function useHistoryUI(): HistoryUI {
-    const [canUndo, setCanUndo] = useState(getCanUndo)
-    const [canRedo, setCanRedo] = useState(getCanRedo)
-
-    useEffect(() => {
-        const sync = () => {
-            setCanUndo(getCanUndo())
-            setCanRedo(getCanRedo())
-        }
-
-        sync()
-        return addEditorChangeHandler(sync)
-    }, [])
+    const canUndo = useAppSelector(getCanUndo)
+    const canRedo = useAppSelector(getCanRedo)
+    const dispatch = useAppDispatch()
 
     return {
         canUndo,
         canRedo,
-        onUndo: undo,
-        onRedo: redo,
+        onUndo: () => dispatch(undo()),
+        onRedo: () => dispatch(redo()),
     }
 }
 

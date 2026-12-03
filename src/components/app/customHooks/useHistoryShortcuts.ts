@@ -1,10 +1,15 @@
 import { useEffect } from 'react'
-import { undo, redo, getState } from '../../../editor.js'
+import { useAppDispatch, useAppSelector } from '../../../store/hooks.js'
+import { getIsPreviewMode } from '../../../store/slices/selectors.js'
+import { redo, undo } from '../../../store/thunks/history.js'
 
 function useHistoryShortcuts(): void {
+    const dispatch = useAppDispatch()
+    const isPreviewMode = useAppSelector(getIsPreviewMode)
+
     useEffect(() => {
         const handler = (e: KeyboardEvent) => {
-            if (getState()?.isPreviewMode) return
+            if (isPreviewMode) return
             const activeElement = document.activeElement
             const isTyping =
                 activeElement instanceof HTMLElement &&
@@ -22,16 +27,16 @@ function useHistoryShortcuts(): void {
             const key = e.key.toLowerCase()
             if (key === 'z') {
                 e.preventDefault()
-                undo()
+                dispatch(undo())
             } else if (key === 'y') {
                 e.preventDefault()
-                redo()
+                dispatch(redo())
             }
         }
 
         window.addEventListener('keydown', handler)
         return () => window.removeEventListener('keydown', handler)
-    }, [])
+    }, [dispatch, isPreviewMode])
 }
 
 export { useHistoryShortcuts }
