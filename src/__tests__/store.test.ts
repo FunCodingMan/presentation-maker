@@ -49,6 +49,30 @@ describe('redux store', () => {
         expect(state.history.future).toHaveLength(0)
     })
 
+    it('does not record ui-only actions in history', () => {
+        const presentation = getPresentation()
+        const secondSlideId = presentation.slides[1].id
+        const objectId = presentation.slides[0].objects[0].id
+
+        store.dispatch(setActiveSlide(secondSlideId))
+        store.dispatch(setSelectedObjects([objectId]))
+        store.dispatch(setPreviewMode(true))
+
+        expect(getState().history.past).toHaveLength(0)
+        expect(getState().history.future).toHaveLength(0)
+    })
+
+    it('clears history when a new presentation is loaded', () => {
+        store.dispatch(addSlide({ id: generateId(), slideName: 'Временный слайд' }))
+
+        expect(getState().history.past).toHaveLength(1)
+
+        store.dispatch(setPresentation(createTestPresentation()))
+
+        expect(getState().history.past).toHaveLength(0)
+        expect(getState().history.future).toHaveLength(0)
+    })
+
     it('adds slide, records history and supports undo/redo', () => {
         const initialCount = getPresentation().slides.length
 
