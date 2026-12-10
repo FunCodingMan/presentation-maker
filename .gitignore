@@ -1,2 +1,9 @@
 node_modules/
 dist/
+
+# server
+server/.env
+server/data.db
+server/data.db-*
+server/uploads/presentations/*
+!server/uploads/presentations/.gitkeep

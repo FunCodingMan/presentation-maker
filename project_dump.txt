@@ -1,0 +1,4209 @@
+src/components/app/App.tsx
+import { useAppDispatch, useAppSelector } from '../../store/hooks.js'
+import { getActiveSlideId, getIsPreviewMode, getPresentation } from '../../store/slices/selectors.js'
+import { goToNextSlide, goToPrevSlide, setPreviewMode } from '../../store/slices/presentationSlice.js'
+import { Toolbar } from '../toolbar/Toolbar.js'
+import { SlideList } from '../slideList/SlideList.js'
+import { Workspace } from '../workspace/Workspace.js'
+import { PreviewOverlay } from '../previewOverlay/PreviewOverlay.js'
+import { useHistoryUI } from './customHooks/useHistoryUI.js'
+import { useHistoryShortcuts } from './customHooks/useHistoryShortcuts.js'
+import styles from './App.module.css'
+
+function App() {
+    const presentation = useAppSelector(getPresentation)
+    const activeSlideId = useAppSelector(getActiveSlideId)
+    const isPreviewMode = useAppSelector(getIsPreviewMode)
+    const dispatch = useAppDispatch()
+
+    const { canUndo, canRedo, onUndo, onRedo } = useHistoryUI()
+
+    useHistoryShortcuts()
+
+    const handleClosePreview = () => {
+        if (document.fullscreenElement) {
+            document.exitFullscreen().catch(err => console.error(err))
+        }
+        dispatch(setPreviewMode(false))
+    }
+
+    if (!presentation) {
+        return <div>Загрузка...</div>
+    }
+
+    if (isPreviewMode) {
+        return (
+            <PreviewOverlay
+                slides={presentation.slides}
+                activeSlideId={activeSlideId}
+                onClose={handleClosePreview}
+                onNextSlide={() => dispatch(goToNextSlide())}
+                onPrevSlide={() => dispatch(goToPrevSlide())}
+            />
+        )
+    }
+
+    return (
+        <div className={styles.appContainer}>
+            <Toolbar
+                presentation={presentation}
+                activeSlideId={activeSlideId}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onUndo={onUndo}
+                onRedo={onRedo}
+            />
+
+            <div className={styles.mainArea}>
+                <SlideList slides={presentation.slides} activeSlideId={activeSlideId} />
+                <Workspace slides={presentation.slides} activeSlideId={activeSlideId} />
+            </div>
+        </div>
+    )
+}
+
+export { App }
+
+
+src/components/app/customHooks/useHistoryShortcuts.ts
+import { useEffect } from 'react'
+import { useAppDispatch, useAppSelector } from '../../../store/hooks.js'
+import { getIsPreviewMode } from '../../../store/slices/selectors.js'
+import { redo, undo } from '../../../store/thunks/history.js'
+
+function useHistoryShortcuts(): void {
+    const dispatch = useAppDispatch()
+    const isPreviewMode = useAppSelector(getIsPreviewMode)
+
+    useEffect(() => {
+        const handler = (e: KeyboardEvent) => {
+            if (isPreviewMode) return
+            const activeElement = document.activeElement
+            const isTyping =
+                activeElement instanceof HTMLElement &&
+                (
+                    activeElement.isContentEditable ||
+                    activeElement.tagName === 'INPUT' ||
+                    activeElement.tagName === 'TEXTAREA' ||
+                    activeElement.tagName === 'SELECT'
+                )
+            if (isTyping) return
+
+            const isMod = e.ctrlKey
+            if (!isMod) return
+
+            const key = e.key.toLowerCase()
+            if (key === 'z') {
+                e.preventDefault()
+                dispatch(undo())
+            } else if (key === 'y') {
+                e.preventDefault()
+                dispatch(redo())
+            }
+        }
+
+        window.addEventListener('keydown', handler)
+        return () => window.removeEventListener('keydown', handler)
+    }, [dispatch, isPreviewMode])
+}
+
+export { useHistoryShortcuts }
+
+
+src/components/app/customHooks/useHistoryUI.ts
+import { useAppDispatch, useAppSelector } from '../../../store/hooks.js'
+import { getCanRedo, getCanUndo } from '../../../store/slices/selectors.js'
+import { redo, undo } from '../../../store/thunks/history.js'
+
+type HistoryUI = {
+    canUndo: boolean
+    canRedo: boolean
+    onUndo: () => void
+    onRedo: () => void
+}
+
+function useHistoryUI(): HistoryUI {
+    const canUndo = useAppSelector(getCanUndo)
+    const canRedo = useAppSelector(getCanRedo)
+    const dispatch = useAppDispatch()
+
+    return {
+        canUndo,
+        canRedo,
+        onUndo: () => dispatch(undo()),
+        onRedo: () => dispatch(redo()),
+    }
+}
+
+export { useHistoryUI }
+
+
+src/components/backgroundPanel/BackgroundPanel.tsx
+import type { ChangeEvent, RefObject } from 'react'
+import styles from './BackgroundPanel.module.css'
+
+type BackgroundPanelProps = {
+    colorInputRef: RefObject<HTMLInputElement | null>
+    localColor: string
+    handleColorChange: (color: string) => void
+    handleClear: () => void
+    handleImageUpload: (e: ChangeEvent<HTMLInputElement>) => void
+    gradType: 'linear' | 'radial'
+    setGradType: (type: 'linear' | 'radial') => void
+    gradColor1: string
+    setGradColor1: (color: string) => void
+    gradColor2: string
+    setGradColor2: (color: string) => void
+    gradAngle: number
+    setGradAngle: (angle: number) => void
+    handleGradientChange: () => void
+}
+
+export function BackgroundPanel({
+    colorInputRef,
+    localColor,
+    handleColorChange,
+    handleClear,
+    handleImageUpload,
+    gradType, setGradType,
+    gradColor1, setGradColor1,
+    gradColor2, setGradColor2,
+    gradAngle, setGradAngle,
+    handleGradientChange,
+}: BackgroundPanelProps) {
+    return (
+        <div className={styles.panel}>
+            <h3 className={styles.title}>Фон слайда</h3>
+
+            <div className={styles.section}>
+                <label className={styles.label}>Сплошной цвет</label>
+                <input
+                    type="color"
+                    ref={colorInputRef}
+                    value={localColor}
+                    onChange={(e) => handleColorChange(e.target.value)}
+                    className={styles.colorInput}
+                />
+            </div>
+
+            <div className={styles.section}>
+                <label className={styles.label}>Фоновое изображение</label>
+                <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    className={styles.fileInput}
+                />
+            </div>
+
+            <div className={styles.section}>
+                <label className={styles.label}>Градиент</label>
+                <select
+                    value={gradType}
+                    onChange={(e) => setGradType(e.target.value as 'linear' | 'radial')}
+                    className={styles.select}
+                >
+                    <option value="linear">Линейный</option>
+                    <option value="radial">Радиальный</option>
+                </select>
+
+                <div className={styles.row}>
+                    <input type="color" value={gradColor1} onChange={(e) => setGradColor1(e.target.value)} />
+                    <input type="color" value={gradColor2} onChange={(e) => setGradColor2(e.target.value)} />
+                </div>
+
+                {gradType === 'linear' && (
+                    <div className={styles.row}>
+                        <span className={styles.smallLabel}>Угол:</span>
+                        <input
+                            type="range"
+                            min="0" max="360"
+                            value={gradAngle}
+                            onChange={(e) => setGradAngle(Number(e.target.value))}
+                        />
+                        <span>{gradAngle}°</span>
+                    </div>
+                )}
+
+                <button className={styles.applyBtn} onClick={handleGradientChange}>
+                    Применить градиент
+                </button>
+            </div>
+
+            <div className={styles.footer}>
+                <button className={styles.clearBtn} onClick={handleClear}>
+                    Убрать фон
+                </button>
+            </div>
+        </div>
+    )
+}
+
+src/components/colorPicker/ColorPicker.tsx
+import styles from './ColorPicker.module.css'
+
+type ColorPickerProps = {
+    value: string
+    onChange: (value: string) => void
+    className?: string
+}
+
+function ColorPicker({ value, onChange, className = '' }: ColorPickerProps) {
+    return (
+        <input
+            type="color"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className={`${styles.colorInput} ${className}`}
+        />
+    )
+}
+
+export { ColorPicker }
+
+src/components/common/button/Button.tsx
+import styles from './Button.module.css'
+
+type ButtonProps = {
+    text: string
+    onClick: () => void
+    className?: string
+    disabled?: boolean
+}
+
+function Button({text, onClick, className, disabled = false}: ButtonProps) {
+    return (
+        <button 
+            className={`${styles.button} ${className}`}
+            onClick={onClick}
+            disabled={disabled}
+        >
+            {text}
+        </button>
+    )
+}
+
+export { Button }
+
+src/components/common/shapePicker/ShapePicker.tsx
+import React from 'react'
+import styles from './ShapePicker.module.css'
+
+type ShapePickerProps = {
+    onChange: (shape: 'rectangle' | 'circle' | 'triangle') => void
+    className?: string
+}
+
+const SHAPES = [
+    { label: '🟩 Фигура...', value: '' },
+    { label: '▭ Прямоугольник', value: 'rectangle' },
+    { label: '◯ Круг', value: 'circle' },
+    { label: '△ Треугольник', value: 'triangle' }
+]
+
+function ShapePicker({ onChange, className = '' }: ShapePickerProps) {
+    const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+        const value = e.target.value as 'rectangle' | 'circle' | 'triangle' | ''
+        
+        if (value !== '') {
+            onChange(value)
+            e.target.value = '' 
+        }
+    }
+
+    return (
+        <select
+            className={`${styles.shapeSelect}`}
+            onChange={handleChange}
+            defaultValue=''
+        >
+            {SHAPES.map((shape, idx) => (
+                <option
+                    key={idx}
+                    value={shape.value}
+                    hidden={shape.value === ''}
+                >
+                    {shape.label}
+                </option>
+            ))}
+        </select>
+    )
+}
+
+export { ShapePicker }
+
+src/components/common/textInput/TextInput.tsx
+import React, { useRef, useEffect } from 'react'
+import styles from './TextInput.module.css'
+
+type TextInputProps = {
+    value: string
+    onChange: (value: string) => void
+    className?: string
+    placeHolder?: string
+    style?: React.CSSProperties
+    readonly?: boolean
+    canvasMode?: boolean 
+}
+
+function TextInput({ 
+    value, 
+    onChange, 
+    className = '', 
+    placeHolder = '', 
+    style, 
+    readonly = false,
+    canvasMode = false
+}: TextInputProps) {
+    const divRef = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+        const element = divRef.current
+        if (element && document.activeElement !== element && element.innerText !== value) {
+            element.innerText = value
+        }
+    }, [value])
+
+    const handleSave = (e: React.SyntheticEvent<HTMLDivElement>) => {
+        if (readonly) return
+        
+        const newText = (e.currentTarget as HTMLElement).innerText || ''
+
+        if (newText !== value) {
+            onChange(newText)
+        }
+    }
+
+    const combinedClassName = [
+        styles.contentEditableDiv,
+        canvasMode ? styles.canvasMode : '',
+        className
+    ].filter(Boolean).join(' ')
+
+    return (
+        <div
+            ref={divRef}
+            contentEditable={!readonly}
+            className={combinedClassName}
+            style={{
+                ...style,
+                cursor: readonly ? 'default' : 'text',
+            }}
+            data-placeholder={readonly ? '' : placeHolder}
+            onBlur={handleSave}
+            onKeyDown={(e) => {
+                if (readonly) return
+                if (e.key === 'Escape') {
+                    e.preventDefault()
+                    if (divRef.current) {
+                        divRef.current.innerText = value
+                    }
+                    e.currentTarget.blur()
+                } else if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    e.currentTarget.blur()
+                }
+            }}
+        >
+            {value}
+        </div>
+    )
+}
+
+export { TextInput }
+
+src/components/previewOverlay/customHooks/usePreviewNavigation.ts
+import { useEffect } from 'react'
+
+type UsePreviewNavigationProps = {
+    onNextSlide: () => void
+    onPrevSlide: () => void
+    onClose: () => void
+}
+
+export function usePreviewNavigation({ onNextSlide, onPrevSlide, onClose }: UsePreviewNavigationProps) {
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
+                onNextSlide()
+            } else if (e.key === 'ArrowLeft') {
+                onPrevSlide()
+            } else if (e.key === 'Escape') {
+                onClose()
+            }
+        }
+
+        const handleFullscreenChange = () => {
+            if (!document.fullscreenElement) {
+                onClose()
+            }
+        }
+
+        window.addEventListener('keydown', handleKeyDown)
+        document.addEventListener('fullscreenchange', handleFullscreenChange)
+        
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown)
+            document.removeEventListener('fullscreenchange', handleFullscreenChange)
+        }
+    }, [onNextSlide, onPrevSlide, onClose])
+}
+
+src/components/previewOverlay/customHooks/usePreviewScale.ts
+import { useState, useEffect } from 'react'
+
+export function usePreviewScale() {
+    const [scale, setScale] = useState(1)
+
+    useEffect(() => {
+        const calculateScale = () => {
+            const windowRatio = window.innerWidth / window.innerHeight
+            const slideRatio = 1000 / 562
+            
+            if (windowRatio > slideRatio) {
+                setScale(window.innerHeight / 562)
+            } else {
+                setScale(window.innerWidth / 1000)
+            }
+        }
+
+        calculateScale()
+        window.addEventListener('resize', calculateScale)
+        return () => window.removeEventListener('resize', calculateScale)
+    }, [])
+
+    return scale
+}
+
+src/components/previewOverlay/PreviewOverlay.tsx
+import type { Slide } from '../../model/types/slide.js'
+import { SlideView } from '../slideView/SlideView.js'
+import { Button } from '../common/button/Button.js'
+import { usePreviewScale } from './customHooks/usePreviewScale.js'
+import { usePreviewNavigation } from './customHooks/usePreviewNavigation.js'
+import styles from './PreviewOverlay.module.css'
+
+type PreviewOverlayProps = {
+    slides: Slide[]
+    activeSlideId: string | null
+    onPrevSlide: () => void
+    onNextSlide: () => void
+    onClose: () => void
+}
+
+function PreviewOverlay({ slides, activeSlideId, onClose, onNextSlide, onPrevSlide }: PreviewOverlayProps) {
+    let currentIndex = slides.findIndex((slide) => slide.id === activeSlideId)
+    if (currentIndex === -1) {
+        currentIndex = 0
+    }
+    const currentSlide = slides[currentIndex]
+
+    const scale = usePreviewScale()
+    usePreviewNavigation({ onNextSlide, onPrevSlide, onClose })
+
+    return (
+        <div className={styles.overlay} onClick={onNextSlide}>
+            
+            <div className={styles.controlsArea}>
+                
+                <div className={styles.controls} onClick={(e) => e.stopPropagation()}>
+                    <Button text="◄ Назад" onClick={onPrevSlide} />
+                    
+                    <span className={styles.counter}>
+                        {currentIndex + 1} / {slides.length}
+                    </span>
+                    
+                    <Button text="Далее ►" onClick={onNextSlide} />
+                    <Button text="✕ Выход" onClick={onClose} className={styles.closeBtn} />
+                </div>
+            </div>
+
+            <div 
+                className={styles.scaleWrapper} 
+                style={{ transform: `scale(${scale})` }}
+            >
+                {currentSlide && <SlideView slide={currentSlide} readonly={true} />}
+            </div>
+        </div>
+    )
+}
+
+export { PreviewOverlay }
+
+src/components/slideList/SlideList.tsx
+import { SlideView } from '../slideView/SlideView.js'
+import { Slide } from '../../model/types/slide.js'
+import { useAppDispatch } from '../../store/hooks.js'
+import { setActiveSlide } from '../../store/slices/presentationSlice.js'
+import styles from './SlideList.module.css'
+
+type SlideListProps = {
+    slides: Slide[]
+    activeSlideId: string | null
+}
+
+function SlideList({ slides, activeSlideId }: SlideListProps) {
+    const dispatch = useAppDispatch()
+
+    return (
+        <div className={styles.slideList}>
+            {slides.map((slide, index) => {
+                const isActive = slide.id === (activeSlideId || slides[0]?.id)
+
+                return (
+                    <div 
+                        key={slide.id} 
+                        className={styles.slideItem}
+                        onClick={() => dispatch(setActiveSlide(slide.id))}
+                    >
+                        <span className={styles.slideNumber}>{index + 1}</span>
+                        <div 
+                            className={`${styles.thumbnailContainer} ${isActive ? styles.activeSlide : ''}`}
+                        >
+                            <div className={styles.thumbnailScale}>
+                                <SlideView slide={slide} readonly={true}/>
+                            </div>
+                        </div>
+                    </div>
+                )
+            })}
+        </div>
+    )
+}
+
+export { SlideList }
+
+
+src/components/slideObject/SlideObject.tsx
+import type { SlideObject, TextObject, ImageObject, FigureObject } from '../../model/types/objects.js'
+import { TextInput } from '../common/textInput/TextInput.js'
+import { useAppDispatch } from '../../store/hooks.js'
+import { updateTextContent } from '../../store/slices/presentationSlice.js'
+import styles from './SlideObject.module.css'
+import React from 'react'
+
+type SlideObjectProps = {
+    object: SlideObject
+    slideId: string
+    readonly?: boolean
+    isSelected?: boolean
+    onSelect?: (objectId: string, isShiftPressed: boolean) => void
+    onDragPointerDown?: (e: React.PointerEvent, objectId: string) => void
+    dragOffset?: { dx: number; dy: number }
+    onResizePointerDown?: (e: React.PointerEvent, objectId: string) => void
+    resizeOffset?: { dw: number; dh: number }
+    previewFontColor?: string | null
+    previewFontSize?: number | null
+}
+
+type TextObjectProps = {
+    object: TextObject
+    slideId: string
+    readonly?: boolean
+    previewFontColor?: string | null
+    previewFontSize?: number | null
+}
+type ImageObjectProps = { object: ImageObject }
+type FigureObjectProps = { object: FigureObject }
+
+function TextObjectComponent({
+    object,
+    slideId,
+    readonly,
+    previewFontColor,
+    previewFontSize,
+}: TextObjectProps) {
+    const dispatch = useAppDispatch()
+    const plainText = object.spans.map(span => span.text).join('')
+    const baseStyle = object.spans[0]?.style
+    const styleArray = baseStyle?.fontStyle || []
+
+    const decorations: string[] = []
+    if (styleArray.includes('underline')) decorations.push('underline')
+    if (styleArray.includes('strikethrough')) decorations.push('line-through')
+
+    const textObjectStyle: React.CSSProperties = {
+        textAlign: object.textLayout,
+        fontFamily: baseStyle?.fontFamily,
+        fontSize: `${previewFontSize ?? baseStyle?.fontSize ?? 24}px`,
+        color: previewFontColor ?? baseStyle?.fontColor ?? '#000000',
+        fontWeight: styleArray.includes('bold') ? 'bold' : 'normal',
+        fontStyle: styleArray.includes('italic') ? 'italic' : 'normal',
+        textDecorationLine: decorations.length > 0 ? decorations.join(' ') : 'none',
+    }
+
+    const handleTextChange = (newText: string) => {
+        dispatch(updateTextContent({
+            slideId,
+            objectId: object.id,
+            newText,
+        }))
+    }
+
+    return (
+        <TextInput
+            value={plainText}
+            onChange={handleTextChange}
+            style={textObjectStyle}
+            readonly={readonly}
+            placeHolder="Введите текст"
+            className={styles.textObject}
+            canvasMode={true}
+        />
+    )
+}
+
+function ImageObjectComponent({ object }: ImageObjectProps) {
+    let filterStr = 'none'
+    if (object.filters) {
+        const blur = object.filters.blur ? `blur(${object.filters.blur}px)` : ''
+        const brightness = object.filters.brightness !== undefined ? `brightness(${object.filters.brightness}%)` : ''
+        filterStr = `${blur} ${brightness}`.trim() || 'none'
+    }
+    return (
+        <img
+            src={object.src}
+            alt="Image"
+            style={{ filter: filterStr }}
+            className={styles.imageObject}
+            draggable={false}
+        />
+    )
+}
+
+function FigureObjectComponent({ object }: FigureObjectProps) {
+    const { shape, fillColor, strokeColor, strokeWidth } = object.figureStyle
+    return (
+        <svg className={styles.figureObject} viewBox="0 0 100 100" preserveAspectRatio="none">
+            {shape === 'rectangle' && (
+                <rect width="100" height="100" fill={fillColor} stroke={strokeColor} strokeWidth={strokeWidth} />
+            )}
+            {shape === 'circle' && (
+                <ellipse cx="50" cy="50" rx="47" ry="47" fill={fillColor} stroke={strokeColor} strokeWidth={strokeWidth} />
+            )}
+            {shape === 'triangle' && (
+                <polygon points="50,0 100,100 0,100" fill={fillColor} stroke={strokeColor} strokeWidth={strokeWidth} />
+            )}
+        </svg>
+    )
+}
+
+function SlideObject({
+    object,
+    slideId,
+    readonly,
+    isSelected,
+    onSelect,
+    onDragPointerDown,
+    dragOffset = { dx: 0, dy: 0 },
+    onResizePointerDown,
+    resizeOffset = { dw: 0, dh: 0 },
+    previewFontColor,
+    previewFontSize,
+}: SlideObjectProps) {
+    const handlePointerDown = (e: React.PointerEvent) => {
+        if (e.defaultPrevented || readonly) return
+
+        e.currentTarget.setPointerCapture(e.pointerId)
+
+        if (e.shiftKey && isSelected) {
+            e.preventDefault()
+            onSelect?.(object.id, true)
+            return
+        }
+
+        if (onSelect && !isSelected) {
+            onSelect(object.id, e.shiftKey)
+        }
+
+        const target = e.target as HTMLElement
+        const isClickInsideText = target.closest('[contenteditable="true"]') !== null
+
+        if (onDragPointerDown && (!isClickInsideText || !isSelected)) {
+            e.preventDefault()
+            onDragPointerDown(e, object.id)
+        }
+    }
+
+    const handleClick = (e: React.MouseEvent) => {
+        if (readonly) return
+        if (onSelect && isSelected && !e.shiftKey) {
+            onSelect(object.id, false)
+        }
+    }
+
+    const isText = object.type === 'text'
+    const scaleX = object.size.width > 0 ? (object.size.width + resizeOffset.dw) / object.size.width : 1
+    const scaleY = object.size.height > 0 ? (object.size.height + resizeOffset.dh) / object.size.height : 1
+
+    const dynamicWrapperStyle: React.CSSProperties = {
+        left: `${object.position.x}px`,
+        top: `${object.position.y}px`,
+        width: isText ? `${object.size.width + resizeOffset.dw}px` : `${object.size.width}px`,
+        transform: (dragOffset.dx !== 0 || dragOffset.dy !== 0) ? `translate(${dragOffset.dx}px, ${dragOffset.dy}px)` : 'none',
+        ...(isText ? { minHeight: `${object.size.height + resizeOffset.dh}px` } : { height: `${object.size.height}px` }),
+    }
+
+    const contentScaleStyle: React.CSSProperties = {
+        width: '100%',
+        height: '100%',
+        transformOrigin: 'top left',
+        transform: (!isText && (scaleX !== 1 || scaleY !== 1)) ? `scale(${scaleX}, ${scaleY})` : 'none',
+    }
+
+    const selectionBoxStyle: React.CSSProperties = {
+        width: isText ? '100%' : `${object.size.width + resizeOffset.dw}px`,
+        height: isText ? '100%' : `${object.size.height + resizeOffset.dh}px`,
+    }
+
+    const wrapperClass = `${styles.objectWrapper} ${isSelected ? styles.objectWrapperSelected : ''}`
+
+    return (
+        <div
+            onPointerDown={handlePointerDown}
+            onClick={handleClick}
+            className={wrapperClass}
+            style={dynamicWrapperStyle}
+        >
+            <div style={contentScaleStyle}>
+                {object.type === 'text' && (
+                    <TextObjectComponent
+                        object={object}
+                        slideId={slideId}
+                        readonly={readonly}
+                        previewFontColor={previewFontColor}
+                        previewFontSize={previewFontSize}
+                    />
+                )}
+                {object.type === 'image' && <ImageObjectComponent object={object} />}
+                {object.type === 'figure' && <FigureObjectComponent object={object} />}
+            </div>
+
+            {isSelected && !readonly && (
+                <div className={styles.selectionBox} style={selectionBoxStyle}>
+                    <div
+                        className={styles.resizeHandle}
+                        onPointerDown={(e) => {
+                            e.preventDefault()
+                            e.currentTarget.setPointerCapture(e.pointerId)
+                            onResizePointerDown?.(e, object.id)
+                        }}
+                    />
+                </div>
+            )}
+        </div>
+    )
+}
+
+export { SlideObject }
+
+src/components/slideView/SlideView.tsx
+import type { Slide } from '../../model/types/slide.js'
+import styles from './SlideView.module.css'
+import { SlideObject } from '../slideObject/SlideObject.js'
+import { useObjectDrag } from '../workspace/customHooks/useObjectDrag.js'
+import { useObjectResize } from '../workspace/customHooks/useObjectResize.js'
+
+type SlideViewProps = {
+    slide: Slide
+    readonly?: boolean
+    selectedObjectIds?: string[]
+    onObjectSelect?: (objectId: string, isShiftPressed: boolean) => void
+    id?: string
+    previewBackgroundColor?: string | null
+    previewFontColor?: string | null
+    previewFontSize?: number | null
+}
+
+function SlideView({
+    slide,
+    readonly = false,
+    selectedObjectIds = [],
+    onObjectSelect,
+    id,
+    previewBackgroundColor = null,
+    previewFontColor = null,
+    previewFontSize = null,
+}: SlideViewProps) {
+    const { handleDragPointerDown, dragOffset } = useObjectDrag({
+        selectedObjectIds,
+        activeSlideId: slide.id,
+        objects: slide.objects,
+    })
+
+    const { handleResizePointerDown, resizeOffset } = useObjectResize({
+        selectedObjectIds,
+        activeSlideId: slide.id,
+        objects: slide.objects,
+    })
+
+    let backgroundStyles: React.CSSProperties = {}
+
+    if (previewBackgroundColor) {
+        backgroundStyles.backgroundColor = previewBackgroundColor
+    } else {
+        switch (slide.background.type) {
+            case 'color':
+                backgroundStyles.backgroundColor = slide.background.color
+                break
+            case 'image':
+                backgroundStyles.backgroundImage = `url(${slide.background.src})`
+                backgroundStyles.backgroundSize = 'cover'
+                backgroundStyles.backgroundPosition = 'center'
+                break
+            case 'gradient':
+                const angle = slide.background.angle ?? 90
+                const colorsStr = slide.background.colors.join(', ')
+
+                if (slide.background.gradientType === 'radial') {
+                    backgroundStyles.background = `radial-gradient(circle, ${colorsStr})`
+                } else {
+                    backgroundStyles.background = `linear-gradient(${angle}deg, ${colorsStr})`
+                }
+                break
+            case 'none':
+            default:
+                backgroundStyles.backgroundColor = '#ffffff'
+                break
+        }
+    }
+
+    return (
+        <div className={styles.slidePreview} style={backgroundStyles} id={id}>
+            {slide.objects.map(obj => {
+                const isSelected = selectedObjectIds.includes(obj.id)
+                return (
+                    <SlideObject
+                        key={obj.id}
+                        object={obj}
+                        slideId={slide.id}
+                        readonly={readonly}
+                        isSelected={isSelected}
+                        onSelect={onObjectSelect}
+                        onDragPointerDown={handleDragPointerDown}
+                        dragOffset={isSelected ? dragOffset : undefined}
+                        onResizePointerDown={handleResizePointerDown}
+                        resizeOffset={isSelected ? resizeOffset : undefined}
+                        previewFontColor={isSelected ? previewFontColor : undefined}
+                        previewFontSize={isSelected ? previewFontSize : undefined}
+                    />
+                )
+            })}
+        </div>
+    )
+}
+
+export { SlideView }
+
+src/components/textStylePanel/TextStylePanel.tsx
+import type { CSSProperties, KeyboardEvent, RefObject } from 'react'
+import { MIN_FONT_SIZE, MAX_FONT_SIZE } from '../workspace/customHooks/useTextStylePanel.js'
+import type { TextStyle } from '../../model/types/objects.js'
+import styles from './TextStylePanel.module.css'
+
+type FontStyleItem = TextStyle['fontStyle'][number]
+
+type TextStylePanelProps = {
+    colorInputRef: RefObject<HTMLInputElement | null>
+    fontFamily: string
+    fontSizeInput: string
+    fontColor: string
+    fontStyle: TextStyle['fontStyle']
+    handleFontFamilyChange: (fontFamily: string) => void
+    handleFontSizeInputChange: (raw: string) => void
+    handleFontSizeBlur: () => void
+    handleFontSizeKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void
+    handleFontSizeStep: (delta: number) => void
+    handleFontColorChange: (color: string) => void
+    handleFontStyleToggle: (item: FontStyleItem) => void
+}
+
+const FONT_FAMILIES = [
+    'Arial', 'Helvetica', 'Times New Roman', 'Georgia', 'Courier New',
+    'Verdana', 'Tahoma', 'Trebuchet MS', 'Comic Sans MS', 'Impact',
+]
+
+type StyleButton = {
+    key: FontStyleItem
+    label: string
+    title: string
+    iconStyle: CSSProperties
+}
+
+const STYLE_BUTTONS: StyleButton[] = [
+    {
+        key: 'bold',
+        label: 'B',
+        title: 'Жирный',
+        iconStyle: { fontWeight: 700 },
+    },
+    {
+        key: 'italic',
+        label: 'I',
+        title: 'Курсив',
+        iconStyle: { fontStyle: 'italic' },
+    },
+    {
+        key: 'underline',
+        label: 'U',
+        title: 'Подчёркнутый',
+        iconStyle: { textDecoration: 'underline' },
+    },
+    {
+        key: 'strikethrough',
+        label: 'S',
+        title: 'Зачёркнутый',
+        iconStyle: { textDecoration: 'line-through' },
+    },
+]
+
+function TextStylePanel({
+    colorInputRef,
+    fontFamily,
+    fontSizeInput,
+    fontColor,
+    fontStyle,
+    handleFontFamilyChange,
+    handleFontSizeInputChange,
+    handleFontSizeBlur,
+    handleFontSizeKeyDown,
+    handleFontSizeStep,
+    handleFontColorChange,
+    handleFontStyleToggle,
+}: TextStylePanelProps) {
+    const fontOptions = FONT_FAMILIES.includes(fontFamily)
+        ? FONT_FAMILIES
+        : [fontFamily, ...FONT_FAMILIES]
+
+    return (
+        <div className={styles.panel}>
+            <h3 className={styles.title}>Свойства текста</h3>
+
+            <div className={styles.field}>
+                <label className={styles.label}>Шрифт</label>
+                <select
+                    className={styles.select}
+                    value={fontFamily}
+                    onChange={(e) => handleFontFamilyChange(e.target.value)}
+                >
+                    {fontOptions.map(f => (
+                        <option key={f} value={f}>{f}</option>
+                    ))}
+                </select>
+            </div>
+
+            <div className={styles.field}>
+                <label className={styles.label}>Размер</label>
+                <div className={styles.sizeRow}>
+                    <button
+                        type="button"
+                        className={styles.stepButton}
+                        onClick={() => handleFontSizeStep(-1)}
+                        aria-label="Уменьшить размер"
+                    >−</button>
+                    <input
+                        type="number"
+                        className={styles.numberInput}
+                        value={fontSizeInput}
+                        min={MIN_FONT_SIZE}
+                        max={MAX_FONT_SIZE}
+                        onChange={(e) => handleFontSizeInputChange(e.target.value)}
+                        onBlur={handleFontSizeBlur}
+                        onKeyDown={handleFontSizeKeyDown}
+                    />
+                    <button
+                        type="button"
+                        className={styles.stepButton}
+                        onClick={() => handleFontSizeStep(1)}
+                        aria-label="Увеличить размер"
+                    >+</button>
+                </div>
+            </div>
+
+            <div className={styles.field}>
+                <label className={styles.label}>Начертание</label>
+                <div className={styles.styleRow}>
+                    {STYLE_BUTTONS.map(({ key, label, title, iconStyle }) => {
+                        const isActive = fontStyle.includes(key)
+                        return (
+                            <button
+                                key={key}
+                                type="button"
+                                className={`${styles.styleButton} ${isActive ? styles.styleButtonActive : ''}`}
+                                onClick={() => handleFontStyleToggle(key)}
+                                title={title}
+                                aria-pressed={isActive}
+                            >
+                                <span style={iconStyle}>{label}</span>
+                            </button>
+                        )
+                    })}
+                </div>
+            </div>
+
+            <div className={styles.field}>
+                <label className={styles.label}>Цвет</label>
+                <input
+                    type="color"
+                    ref={colorInputRef}
+                    className={styles.colorInput}
+                    value={fontColor}
+                    onChange={(e) => handleFontColorChange(e.target.value)}
+                />
+            </div>
+        </div>
+    )
+}
+
+export { TextStylePanel }
+
+src/components/toolbar/customHooks/useImageUpload.ts
+import { useCallback, useRef } from 'react'
+import { generateId } from '../../../model/functions/presentation.js'
+import { useAppDispatch } from '../../../store/hooks.js'
+import { addImageObject } from '../../../store/slices/presentationSlice.js'
+
+type UseImageUploadProps = {
+    activeSlideId: string | null
+}
+
+function useImageUpload({ activeSlideId }: UseImageUploadProps) {
+    const fileInputRef = useRef<HTMLInputElement>(null)
+    const dispatch = useAppDispatch()
+
+    const chooseFile = useCallback(() => {
+        fileInputRef.current?.click()
+    }, [])
+
+    const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        if (!file || !activeSlideId) return
+
+        if (!file.type.startsWith('image/')) {
+            alert('Пожалуйста, выберите файл изображения.')
+            return
+        }
+
+        const reader = new FileReader()
+
+        reader.onload = (event) => {
+            const url = event.target?.result
+            if (typeof url !== 'string') return
+
+            dispatch(addImageObject({
+                slideId: activeSlideId,
+                args: {
+                    id: generateId(),
+                    url,
+                    position: { x: 200, y: 150 },
+                    size: { width: 300, height: 200 },
+                    filters: {},
+                },
+            }))
+        }
+
+        reader.readAsDataURL(file)
+        e.target.value = ''
+    }, [activeSlideId, dispatch])
+
+    return {
+        fileInputRef,
+        handleFileChange,
+        chooseFile,
+    }
+}
+
+export { useImageUpload }
+
+
+src/components/toolbar/customHooks/usePdfExport.tsx
+import { useCallback, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { Provider } from 'react-redux'
+import { jsPDF } from 'jspdf'
+import html2canvas from 'html2canvas'
+import { SlideView } from '../../slideView/SlideView.js'
+import type { Presentation } from '../../../model/types/presentation.js'
+import { store } from '../../../store/index.js'
+
+const SLIDE_WIDTH = 1000
+const SLIDE_HEIGHT = 562
+const PDF_WIDTH = 297
+const PDF_HEIGHT = (PDF_WIDTH * SLIDE_HEIGHT) / SLIDE_WIDTH
+
+function usePdfExport() {
+    const [isExporting, setIsExporting] = useState(false)
+
+    const exportToPdf = useCallback(async (presentation: Presentation) => {
+        setIsExporting(true)
+
+        const pdf = new jsPDF('l', 'mm', [PDF_WIDTH, PDF_HEIGHT])
+
+        const newSlidesArray = presentation.slides.map((slide) => (
+            <div
+                className="slide-canvas"
+                key={slide.id}
+                style={{ width: `${SLIDE_WIDTH}px`, height: `${SLIDE_HEIGHT}px` }}
+            >
+                <SlideView slide={slide} readonly={true} />
+            </div>
+        ))
+
+        const tempRoot = createRoot(document.getElementById('exportToPdfRoot')!)
+        await tempRoot.render(
+            <Provider store={store}>
+                {newSlidesArray}
+            </Provider>
+        )
+
+        const slideElements = document.querySelectorAll('.slide-canvas')
+
+        for (let i = 0; i < slideElements.length; i++) {
+            const canvas = await html2canvas(slideElements[i] as HTMLElement, {
+                scale: 2,
+                useCORS: true,
+                logging: false,
+                backgroundColor: '#ffffff',
+            })
+            const imgData = canvas.toDataURL('image/jpeg', 0.92)
+
+            if (i > 0) {
+                pdf.addPage()
+            }
+
+            pdf.addImage(imgData, 'JPEG', 0, 0, PDF_WIDTH, PDF_HEIGHT)
+        }
+
+        pdf.save(`${presentation.name}.pdf`)
+
+        tempRoot.unmount()
+        setIsExporting(false)
+    }, [])
+
+    return { exportToPdf, isExporting }
+}
+
+export { usePdfExport }
+
+
+src/components/toolbar/Toolbar.tsx
+import type { Presentation } from '../../model/types/presentation.js'
+import { generateId } from '../../model/functions/presentation.js'
+import { useAppDispatch } from '../../store/hooks.js'
+import {
+    addFigureObject,
+    addSlide,
+    addTextObject,
+    duplicateSlide,
+    moveSlide,
+    removeSlides,
+    setActiveSlide,
+    setPreviewMode,
+    updatePresentationName,
+} from '../../store/slices/presentationSlice.js'
+import { Button } from '../common/button/Button.js'
+import { TextInput } from '../common/textInput/TextInput.js'
+import styles from './Toolbar.module.css'
+import { ShapePicker } from '../common/shapePicker/ShapePicker.js'
+import { useImageUpload } from './customHooks/useImageUpload.js'
+import { usePdfExport } from './customHooks/usePdfExport.js'
+
+type ToolbarProps = {
+    presentation: Presentation
+    activeSlideId: string | null
+    canUndo: boolean
+    canRedo: boolean
+    onUndo: () => void
+    onRedo: () => void
+}
+
+function Toolbar({
+    presentation,
+    activeSlideId,
+    canUndo,
+    canRedo,
+    onUndo,
+    onRedo,
+}: ToolbarProps) {
+    const dispatch = useAppDispatch()
+    const activeSlide = presentation.slides.find(s => s.id === activeSlideId) || presentation.slides[0]
+    const activeSlideIndex = activeSlide
+        ? presentation.slides.findIndex(s => s.id === activeSlide.id)
+        : -1
+
+    const { fileInputRef, handleFileChange, chooseFile } = useImageUpload({
+        activeSlideId: activeSlide?.id ?? null,
+    })
+
+    const { exportToPdf, isExporting } = usePdfExport()
+
+    const onNameChange = (newName: string) => {
+        dispatch(updatePresentationName(newName))
+    }
+
+    const onAddSlide = () => {
+        dispatch(addSlide({
+            id: generateId(),
+            slideName: `Слайд ${presentation.slides.length + 1}`,
+        }))
+    }
+
+    const onStartPreview = () => {
+        dispatch(setPreviewMode(true))
+        document.documentElement.requestFullscreen().catch(e => console.log(e))
+    }
+
+    const onRemoveSlide = () => {
+        if (!activeSlide || presentation.slides.length <= 1) return
+        dispatch(removeSlides({ slideIds: [activeSlide.id] }))
+    }
+
+    const onMoveSlide = (delta: number) => {
+        if (!activeSlide || activeSlideIndex === -1) return
+
+        const newIndex = activeSlideIndex + delta
+        if (newIndex < 0 || newIndex >= presentation.slides.length) return
+
+        dispatch(moveSlide({ slideId: activeSlide.id, newIndex }))
+    }
+
+    const onDuplicateSlide = () => {
+        if (!activeSlide) return
+
+        const newSlideId = generateId()
+        dispatch(duplicateSlide({ slideId: activeSlide.id, newSlideId }))
+        dispatch(setActiveSlide(newSlideId))
+    }
+
+    const onAddText = () => {
+        if (!activeSlide) return
+
+        dispatch(addTextObject({
+            slideId: activeSlide.id,
+            args: {
+                id: generateId(),
+                spans: [{ text: '', style: { fontFamily: 'Arial', fontSize: 24, fontColor: '#000000', fontStyle: [] } }],
+                position: { x: 50, y: 50 },
+                size: { width: 300, height: 50 },
+                textLayout: 'left',
+            },
+        }))
+    }
+
+    const onAddFigure = (shapeType: 'rectangle' | 'circle' | 'triangle') => {
+        if (!activeSlide) return
+
+        dispatch(addFigureObject({
+            slideId: activeSlide.id,
+            args: {
+                id: generateId(),
+                position: { x: 100, y: 100 },
+                size: { width: 100, height: 100 },
+                figureStyle: {
+                    shape: shapeType,
+                    fillColor: '#3498db',
+                    strokeColor: '#2980b9',
+                    strokeWidth: 2,
+                },
+            },
+        }))
+    }
+
+    return (
+        <div className={styles.toolbar}>
+            <div className={styles.leftGroup}>
+                <TextInput
+                    value={presentation.name}
+                    onChange={onNameChange}
+                    className={styles.titleInput}
+                    placeHolder="Название презентации"
+                />
+            </div>
+
+            <div className={styles.centerGroup}>
+                <Button
+                    text="↩"
+                    onClick={onUndo}
+                    disabled={!canUndo}
+                />
+                <Button
+                    text="↪"
+                    onClick={onRedo}
+                    disabled={!canRedo}
+                />
+
+                <Button text="+ Слайд" onClick={onAddSlide} />
+                <Button
+                    text="Удалить слайд"
+                    onClick={onRemoveSlide}
+                    disabled={presentation.slides.length <= 1}
+                />
+                <Button
+                    text="←"
+                    onClick={() => onMoveSlide(-1)}
+                    disabled={activeSlideIndex <= 0}
+                />
+                <Button
+                    text="→"
+                    onClick={() => onMoveSlide(1)}
+                    disabled={activeSlideIndex === -1 || activeSlideIndex >= presentation.slides.length - 1}
+                />
+                <Button
+                    text="Дублировать"
+                    onClick={onDuplicateSlide}
+                    disabled={!activeSlide}
+                />
+                <Button text="Текст" onClick={onAddText} disabled={!activeSlide} />
+                <Button text="Картинка" onClick={chooseFile} disabled={!activeSlide} />
+
+                <ShapePicker onChange={onAddFigure} />
+                
+                <Button 
+                    text={isExporting ? "Экспорт в PDF..." : "Экспорт PDF"} 
+                    onClick={() => exportToPdf(presentation)}
+                    disabled={isExporting} 
+                />
+            </div>
+
+            <div className={styles.rightGroup}>
+                <Button text="Слайд-шоу" onClick={onStartPreview} className={styles.primaryButton} />
+            </div>
+
+            <input 
+                type="file" 
+                accept="image/*" 
+                ref={fileInputRef} 
+                style={{ display: 'none' }} 
+                onChange={handleFileChange} 
+            />
+        </div>
+    )
+}
+
+export { Toolbar }
+
+
+src/components/workspace/customHooks/useBackgroundPanel.ts
+import { useState, useCallback, useEffect, useRef } from 'react'
+import { useAppDispatch } from '../../../store/hooks.js'
+import {
+    clearSlideBackground,
+    setSlideBackgroundColor,
+    setSlideBackgroundGradient,
+    setSlideBackgroundImage,
+} from '../../../store/slices/presentationSlice.js'
+import type { Background } from '../../../model/types/slide.js'
+
+type UseBackgroundPanelProps = {
+    activeSlideId: string | null
+    background: Background | null
+    isVisible: boolean
+}
+
+export function useBackgroundPanel({
+    activeSlideId,
+    background,
+    isVisible,
+}: UseBackgroundPanelProps) {
+    const dispatch = useAppDispatch()
+    const colorInputRef = useRef<HTMLInputElement>(null)
+    const [previewColor, setPreviewColor] = useState<string | null>(null)
+
+    const [localColor, setLocalColor] = useState(
+        background?.type === 'color' ? background.color : '#ffffff'
+    )
+    const [gradType, setGradType] = useState<'linear' | 'radial'>(
+        background?.type === 'gradient' ? (background.gradientType || 'linear') : 'linear'
+    )
+    const [gradColor1, setGradColor1] = useState(
+        background?.type === 'gradient' ? background.colors[0] : '#a18cd1'
+    )
+    const [gradColor2, setGradColor2] = useState(
+        background?.type === 'gradient' ? background.colors[1] : '#fbc2eb'
+    )
+    const [gradAngle, setGradAngle] = useState(
+        background?.type === 'gradient' ? (background.angle ?? 90) : 90
+    )
+
+    useEffect(() => {
+        setPreviewColor(null)
+        setLocalColor(background?.type === 'color' ? background.color : '#ffffff')
+
+        if (background?.type === 'gradient') {
+            setGradType(background.gradientType || 'linear')
+            setGradColor1(background.colors[0] || '#a18cd1')
+            setGradColor2(background.colors[1] || '#fbc2eb')
+            setGradAngle(background.angle ?? 90)
+        }
+    }, [background])
+
+    useEffect(() => {
+        if (!isVisible) {
+            setPreviewColor(null)
+        }
+    }, [isVisible, activeSlideId])
+
+    const commitColor = useCallback((color: string) => {
+        if (!activeSlideId) return
+        dispatch(setSlideBackgroundColor({ slideId: activeSlideId, color }))
+    }, [activeSlideId, dispatch])
+
+    const handleColorChange = (color: string) => {
+        setLocalColor(color)
+        setPreviewColor(color)
+    }
+
+    useEffect(() => {
+        const input = colorInputRef.current
+        if (!input || !isVisible) return
+
+        const handleNativeChange = (e: Event) => {
+            const finalColor = (e.target as HTMLInputElement).value
+            setPreviewColor(null)
+            commitColor(finalColor)
+        }
+
+        input.addEventListener('change', handleNativeChange)
+        return () => input.removeEventListener('change', handleNativeChange)
+    }, [isVisible, commitColor])
+
+    const handleClear = () => {
+        if (!activeSlideId) return
+        dispatch(clearSlideBackground({ slideId: activeSlideId }))
+    }
+
+    const handleGradientChange = () => {
+        if (!activeSlideId) return
+        dispatch(setSlideBackgroundGradient({
+            slideId: activeSlideId,
+            colors: [gradColor1, gradColor2],
+            angle: gradAngle,
+            gradientType: gradType,
+        }))
+    }
+
+    const handleImageUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        if (!file || !file.type.startsWith('image/') || !activeSlideId) return
+
+        const reader = new FileReader()
+        reader.onload = (event) => {
+            const src = event.target?.result as string
+            if (src) {
+                dispatch(setSlideBackgroundImage({ slideId: activeSlideId, src }))
+            }
+        }
+        reader.readAsDataURL(file)
+        e.target.value = ''
+    }, [activeSlideId, dispatch])
+
+    return {
+        previewColor,
+        colorInputRef,
+        localColor,
+        handleColorChange,
+        handleClear,
+        handleImageUpload,
+        gradType, setGradType,
+        gradColor1, setGradColor1,
+        gradColor2, setGradColor2,
+        gradAngle, setGradAngle,
+        handleGradientChange,
+    }
+}
+
+
+src/components/workspace/customHooks/useObjectDrag.ts
+import { useEffect, useRef, useState, useCallback } from 'react'
+import { SlideObject } from '../../../model/types/objects.js'
+import { Point } from '../../../model/types/objects.js'
+import { useAppDispatch } from '../../../store/hooks.js'
+import { moveObjects } from '../../../store/slices/presentationSlice.js'
+
+type ObjectPositionUpdate = { objectId: string; position: Point }
+
+type UseObjectDragProps = {
+    selectedObjectIds: string[]
+    activeSlideId: string | null
+    objects: SlideObject[]
+}
+
+function useObjectDrag({ selectedObjectIds, activeSlideId, objects }: UseObjectDragProps) {
+    const dispatch = useAppDispatch()
+    const [dragOffset, setDragOffset] = useState<{ dx: number; dy: number }>({ dx: 0, dy: 0 })
+    const dragRef = useRef<{
+        isDragging: boolean
+        startMouseX: number
+        startMouseY: number
+        currentDx: number
+        currentDy: number
+        initialPositions: Map<string, Point>
+    }>({
+        isDragging: false,
+        startMouseX: 0,
+        startMouseY: 0,
+        currentDx: 0,
+        currentDy: 0,
+        initialPositions: new Map(),
+    })
+
+    const handleDragPointerDown = useCallback((e: React.PointerEvent, objectId: string) => {
+        if (e.button !== 0 || !activeSlideId) return
+
+        let idsToMove: string[]
+
+        if (selectedObjectIds.includes(objectId)) {
+            idsToMove = selectedObjectIds
+        } else if (e.shiftKey) {
+            idsToMove = [...selectedObjectIds, objectId]
+        } else {
+            idsToMove = [objectId]
+        }
+
+        const initialPositions = new Map<string, Point>()
+        objects.forEach(obj => {
+            if (idsToMove.includes(obj.id)) {
+                initialPositions.set(obj.id, obj.position)
+            }
+        })
+
+        dragRef.current = {
+            isDragging: true,
+            startMouseX: e.clientX,
+            startMouseY: e.clientY,
+            currentDx: 0,
+            currentDy: 0,
+            initialPositions,
+        }
+
+        setDragOffset({ dx: 0, dy: 0 })
+    }, [selectedObjectIds, activeSlideId, objects])
+
+    useEffect(() => {
+        const handlePointerMove = (e: PointerEvent) => {
+            if (!dragRef.current.isDragging || !activeSlideId) return
+
+            const dx = e.clientX - dragRef.current.startMouseX
+            const dy = e.clientY - dragRef.current.startMouseY
+            
+            dragRef.current.currentDx = dx
+            dragRef.current.currentDy = dy
+            setDragOffset({ dx, dy })
+        }
+
+        const handlePointerUp = () => {
+            const { isDragging, currentDx, currentDy, initialPositions } = dragRef.current
+
+            if (!isDragging || !activeSlideId) return;
+
+            if (Math.abs(currentDx) >= 2 || Math.abs(currentDy) >= 2) {
+                const updates: ObjectPositionUpdate[] = []
+                
+                initialPositions.forEach((pos, objectId) => {
+                    updates.push({
+                        objectId,
+                        position: { x: pos.x + currentDx, y: pos.y + currentDy },
+                    })
+                })
+
+                dispatch(moveObjects({
+                    slideId: activeSlideId,
+                    updates,
+                }))
+            }
+
+            dragRef.current.isDragging = false
+            setDragOffset({ dx: 0, dy: 0 })
+        }
+
+        document.addEventListener('pointermove', handlePointerMove)
+        document.addEventListener('pointerup', handlePointerUp)
+        return () => {
+            document.removeEventListener('pointermove', handlePointerMove)
+            document.removeEventListener('pointerup', handlePointerUp)
+        }
+    }, [activeSlideId, dispatch])
+
+    return { handleDragPointerDown, dragOffset }
+}
+
+export { useObjectDrag }
+
+
+src/components/workspace/customHooks/useObjectResize.ts
+import React, { useCallback, useEffect, useRef, useState } from "react"
+import { Size, SlideObject } from "../../../model/types/objects.js"
+import { ObjectSizeUpdate } from "../../../model/functions/objects.js"
+import { useAppDispatch } from "../../../store/hooks.js"
+import { resizeObjects } from "../../../store/slices/presentationSlice.js"
+
+type UseObjectResizeProps = {
+    selectedObjectIds: string[],
+    activeSlideId: string | null,
+    objects: SlideObject[]
+}
+
+type InitialSizesMap = Map<string, Size>
+
+function useObjectResize({selectedObjectIds, activeSlideId, objects}: UseObjectResizeProps) {
+    const dispatch = useAppDispatch()
+    const [resizeOffset, setResizeOffset] = useState<{dw: number, dh: number}>({dw: 0, dh: 0})
+    const resizeRef = useRef<{
+        isResizing: boolean
+        startMouseX: number
+        startMouseY: number
+        currentDw: number
+        currentDh: number
+        initialSizes: InitialSizesMap
+    }>({
+        isResizing: false,
+        startMouseX: 0,
+        startMouseY: 0,
+        currentDw: 0,
+        currentDh: 0,
+        initialSizes: new Map()
+    })
+    
+    const handleResizePointerDown = useCallback((e: React.PointerEvent, objectId: string) => {
+        if (e.button !== 0 || !activeSlideId) return
+
+        const idsToMove = selectedObjectIds.includes(objectId) ? selectedObjectIds: [objectId]
+        const initialSizes: InitialSizesMap = new Map();
+
+        objects.forEach(obj => {
+            if (idsToMove.includes(obj.id)) {
+                initialSizes.set(obj.id, obj.size)
+            }
+        })
+
+        if (initialSizes.size === 0) return
+
+        resizeRef.current = {
+            isResizing: true,
+            startMouseX: e.clientX,
+            startMouseY: e.clientY,
+            currentDw: 0,
+            currentDh: 0,
+            initialSizes: initialSizes
+        }
+    }, [selectedObjectIds, activeSlideId, objects])
+
+    useEffect(() => {
+        const handlePointerMove = (e: PointerEvent) => {
+            if (!resizeRef.current.isResizing || !activeSlideId) return
+
+            let dw = e.clientX - resizeRef.current.startMouseX
+            let dh = e.clientY - resizeRef.current.startMouseY
+
+            resizeRef.current.initialSizes.forEach((oldSize) => {
+                if (oldSize.width + dw < 30) {
+                    dw = 30 - oldSize.width;
+                }
+                if (oldSize.height + dh < 30) {
+                    dh = 30 - oldSize.height;
+                }
+            })
+
+            resizeRef.current.currentDw = dw;
+            resizeRef.current.currentDh = dh;
+            setResizeOffset({ dw, dh })
+        }
+
+        const handlePointerUp = () => {
+            const { isResizing, currentDw, currentDh, initialSizes } = resizeRef.current
+            if(!isResizing || !activeSlideId) return
+
+            const updates: ObjectSizeUpdate[] = []
+
+            initialSizes.forEach((oldSize, objectId) => {
+                updates.push({
+                    objectId,
+                    size: {width: oldSize.width + currentDw, height: oldSize.height + currentDh},
+                })
+            })
+
+            dispatch(resizeObjects({
+                slideId: activeSlideId,
+                updates,
+            }))
+
+            resizeRef.current.isResizing = false;
+            setResizeOffset({dw: 0, dh: 0})
+        }
+
+        document.addEventListener('pointermove', handlePointerMove)
+        document.addEventListener('pointerup', handlePointerUp)
+        return () => {
+            document.removeEventListener('pointermove', handlePointerMove)
+            document.removeEventListener('pointerup', handlePointerUp)
+        }
+    }, [activeSlideId, dispatch])
+
+    return { handleResizePointerDown, resizeOffset }
+}
+
+export { useObjectResize }
+
+
+src/components/workspace/customHooks/useSelection.ts
+import { useAppDispatch, useAppSelector } from '../../../store/hooks.js'
+import { getSelectedObjectIds } from '../../../store/slices/selectors.js'
+import {
+    clearSelection as clearSelectionAction,
+    setSelectedObjects,
+    toggleSelectObject,
+} from '../../../store/slices/presentationSlice.js'
+
+function useSelection() {
+    const selectedObjectIds = useAppSelector(getSelectedObjectIds)
+    const dispatch = useAppDispatch()
+
+    const handleSelect = (objectId: string, isShiftPressed: boolean) => {
+        if (isShiftPressed) {
+            dispatch(toggleSelectObject(objectId))
+        } else {
+            dispatch(setSelectedObjects([objectId]))
+        }
+    }
+
+    const clearSelection = () => {
+        if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur()
+        }
+        dispatch(clearSelectionAction())
+    }
+
+    return { selectedObjectIds, handleSelect, clearSelection }
+}
+
+export {
+    useSelection
+}
+
+
+src/components/workspace/customHooks/useTextStylePanel.ts
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { TextStyle, SlideObject } from '../../../model/types/objects.js'
+import { useAppDispatch } from '../../../store/hooks.js'
+import { updateTextObjectStyle } from '../../../store/slices/presentationSlice.js'
+
+const DEFAULT_STYLE: TextStyle = {
+    fontFamily: 'Arial',
+    fontSize: 24,
+    fontColor: '#000000',
+    fontStyle: [],
+}
+
+const MIN_FONT_SIZE = 8
+const MAX_FONT_SIZE = 200
+
+type FontStyle = TextStyle['fontStyle'][number]
+
+type UseTextStylePanelProps = {
+    selectedObjectIds: string[]
+    activeSlideId: string | null
+    objects: SlideObject[]
+}
+
+function useTextStylePanel({ selectedObjectIds, activeSlideId, objects }: UseTextStylePanelProps) {
+    const dispatch = useAppDispatch()
+    const colorInputRef = useRef<HTMLInputElement>(null)
+
+    const foundObj = activeSlideId && selectedObjectIds.length === 1
+        ? objects.find(o => o.id === selectedObjectIds[0])
+        : null
+    const selectedTextObject = foundObj?.type === 'text' ? foundObj : null
+
+    const objectId = selectedTextObject?.id ?? null
+    const style = selectedTextObject?.spans[0]?.style ?? DEFAULT_STYLE
+
+    const [fontSizeInput, setFontSizeInput] = useState(String(style.fontSize))
+    const [fontColor, setFontColor] = useState(style.fontColor)
+    const [previewFontColor, setPreviewFontColor] = useState<string | null>(null)
+    const [previewFontSize, setPreviewFontSize] = useState<number | null>(null)
+
+    useEffect(() => {
+        setFontSizeInput(String(style.fontSize))
+        setFontColor(style.fontColor)
+        setPreviewFontColor(null)
+        setPreviewFontSize(null)
+    }, [objectId, style.fontSize, style.fontColor])
+
+    const applyStyle = (updates: Partial<TextStyle>) => {
+        if (!objectId || !activeSlideId) return
+        dispatch(updateTextObjectStyle({
+            slideId: activeSlideId,
+            objectId,
+            newTextStyle: { ...style, ...updates },
+        }))
+    }
+
+    useEffect(() => {
+        const input = colorInputRef.current
+        if (!input || !objectId || !activeSlideId) return
+
+        const handleNativeColorChange = (e: Event) => {
+            if (!(e.target instanceof HTMLInputElement)) return
+            const finalColor = e.target.value
+
+            setPreviewFontColor(null)
+            if (finalColor !== style.fontColor) {
+                applyStyle({ fontColor: finalColor })
+            }
+        }
+
+        input.addEventListener('change', handleNativeColorChange)
+        return () => input.removeEventListener('change', handleNativeColorChange)
+    }, [objectId, activeSlideId, style])
+
+    const commitFontSize = (value: number) => {
+        const clamped = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, value))
+        setFontSizeInput(String(clamped))
+        setPreviewFontSize(null)
+        if (clamped !== style.fontSize) {
+            applyStyle({ fontSize: clamped })
+        }
+    }
+
+    const handleFontSizeInputChange = (raw: string) => {
+        setFontSizeInput(raw)
+
+        const parsed = Number(raw)
+        if (raw.trim() !== '' && !Number.isNaN(parsed) && parsed >= MIN_FONT_SIZE && parsed <= MAX_FONT_SIZE) {
+            setPreviewFontSize(parsed)
+        } else {
+            setPreviewFontSize(null)
+        }
+    }
+
+    const handleFontSizeBlur = () => {
+        const parsed = Number(fontSizeInput)
+        if (fontSizeInput.trim() === '' || Number.isNaN(parsed)) {
+            setFontSizeInput(String(style.fontSize))
+            setPreviewFontSize(null)
+            return
+        }
+        commitFontSize(parsed)
+    }
+
+    const handleFontSizeKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter') {
+            e.currentTarget.blur()
+        }
+    }
+
+    const handleFontColorChange = (color: string) => {
+        setFontColor(color)
+        setPreviewFontColor(color)
+    }
+
+    const handleFontFamilyChange = (fontFamily: string) => applyStyle({ fontFamily })
+    const handleFontSizeStep = (delta: number) => {
+        commitFontSize((previewFontSize ?? style.fontSize) + delta)
+    }
+    const handleFontStyleToggle = (item: FontStyle) => {
+        const fontStyle = style.fontStyle.includes(item)
+            ? style.fontStyle.filter(s => s !== item)
+            : [...style.fontStyle, item]
+        applyStyle({ fontStyle })
+    }
+
+    return {
+        isVisible: selectedTextObject !== null,
+        previewFontColor,
+        previewFontSize,
+        colorInputRef,
+        fontFamily: style.fontFamily,
+        fontSizeInput,
+        fontColor,
+        fontStyle: style.fontStyle,
+        handleFontFamilyChange,
+        handleFontSizeInputChange,
+        handleFontSizeBlur,
+        handleFontSizeKeyDown,
+        handleFontSizeStep,
+        handleFontColorChange,
+        handleFontStyleToggle,
+    }
+}
+
+export { useTextStylePanel, MIN_FONT_SIZE, MAX_FONT_SIZE }
+export type { FontStyle }
+
+
+src/components/workspace/customHooks/useWorkspaceShortcuts.ts
+import { useEffect } from 'react'
+import { useAppDispatch } from '../../../store/hooks.js'
+import {
+    bringToFront,
+    removeObjects,
+    sendToBack,
+} from '../../../store/slices/presentationSlice.js'
+
+type UseWorkspaceShortcutsProps = {
+    selectedObjectIds: string[]
+    activeSlideId: string | null
+    onDelete: () => void
+}
+
+export function useWorkspaceShortcuts({ selectedObjectIds, activeSlideId, onDelete }: UseWorkspaceShortcutsProps) {
+    const dispatch = useAppDispatch()
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            const activeElement = document.activeElement
+            const isTyping =
+                activeElement instanceof HTMLElement &&
+                    (
+                    activeElement.isContentEditable ||
+                    activeElement.tagName === 'INPUT' ||
+                    activeElement.tagName === 'TEXTAREA' ||
+                    activeElement.tagName === 'SELECT'
+                    )
+            if (isTyping) return
+
+            if ((e.key === 'Delete' || e.key === 'Backspace') && selectedObjectIds.length > 0 && activeSlideId) {
+                dispatch(removeObjects({
+                    slideId: activeSlideId,
+                    objectIds: selectedObjectIds,
+                }))
+                onDelete()
+            }
+
+            if ((e.key === ']' || e.key === 'ArrowUp') && e.ctrlKey && selectedObjectIds.length > 0 && activeSlideId) {
+                e.preventDefault()
+                dispatch(bringToFront({
+                    slideId: activeSlideId,
+                    objectId: selectedObjectIds[0],
+                }))
+            }
+
+            if ((e.key === '[' || e.key === 'ArrowDown') && e.ctrlKey && selectedObjectIds.length > 0 && activeSlideId) {
+                e.preventDefault()
+                dispatch(sendToBack({
+                    slideId: activeSlideId,
+                    objectId: selectedObjectIds[0],
+                }))
+            }
+        }
+
+        window.addEventListener('keydown', handleKeyDown)
+        return () => window.removeEventListener('keydown', handleKeyDown)
+    }, [selectedObjectIds, activeSlideId, onDelete, dispatch])
+}
+
+
+src/components/workspace/Workspace.tsx
+import { SlideView } from '../slideView/SlideView.js'
+import { Slide } from '../../model/types/slide.js'
+import { TextStylePanel } from '../textStylePanel/TextStylePanel.js'
+import { BackgroundPanel } from '../backgroundPanel/BackgroundPanel.js'
+import styles from './Workspace.module.css'
+import { useSelection } from './customHooks/useSelection.js'
+import { useWorkspaceShortcuts } from './customHooks/useWorkspaceShortcuts.js'
+import { useBackgroundPanel } from './customHooks/useBackgroundPanel.js'
+import { useTextStylePanel } from './customHooks/useTextStylePanel.js'
+
+type WorkspaceProps = {
+    slides: Slide[]
+    activeSlideId: string | null
+}
+
+function Workspace({ slides, activeSlideId }: WorkspaceProps) {
+    const activeSlide = slides.find(slide => slide.id === activeSlideId) || slides[0]
+    const { selectedObjectIds, handleSelect, clearSelection } = useSelection()
+
+    const showBackgroundPanel = Boolean(activeSlide) && selectedObjectIds.length === 0
+
+    const { previewColor, ...backgroundPanelProps } = useBackgroundPanel({
+        activeSlideId: activeSlide?.id ?? null,
+        background: activeSlide?.background ?? null,
+        isVisible: showBackgroundPanel,
+    })
+
+    const {
+        isVisible: showTextStylePanel,
+        previewFontColor,
+        previewFontSize,
+        ...textStylePanelProps
+    } = useTextStylePanel({
+        selectedObjectIds,
+        activeSlideId: activeSlide?.id ?? null,
+        objects: activeSlide?.objects ?? [],
+    })
+
+    useWorkspaceShortcuts({
+        selectedObjectIds,
+        activeSlideId: activeSlide?.id ?? null,
+        onDelete: clearSelection,
+    })
+
+    const handleCanvasMouseDown = (e: React.MouseEvent) => {
+        const target = e.target
+        const isBackgroundClick =
+            target === e.currentTarget ||
+            (target instanceof HTMLElement && target.id === 'workspace-slide-view')
+
+        if (isBackgroundClick) {
+            clearSelection()
+        }
+    }
+
+    return (
+        <div className={styles.workspace}>
+            <div className={styles.canvasContainer} onMouseDown={handleCanvasMouseDown}>
+                {activeSlide ? (
+                    <SlideView
+                        id="workspace-slide-view"
+                        slide={activeSlide}
+                        readonly={false}
+                        selectedObjectIds={selectedObjectIds}
+                        onObjectSelect={handleSelect}
+                        previewBackgroundColor={previewColor}
+                        previewFontColor={previewFontColor}
+                        previewFontSize={previewFontSize}
+                    />
+                ) : (
+                    <div className={styles.emptyState}>Нет слайдов</div>
+                )}
+            </div>
+
+            {showBackgroundPanel && (
+                <BackgroundPanel {...backgroundPanelProps} />
+            )}
+
+            {showTextStylePanel && (
+                <TextStylePanel {...textStylePanelProps} />
+            )}
+        </div>
+    )
+}
+
+export { Workspace }
+
+src/data.ts
+import type { Presentation } from './model/types/presentation.js'
+import { createPresentation, addSlide, generateId } from './model/functions/presentation.js'
+import { 
+    setSlideBackgroundColor, 
+    setSlideBackgroundImage, 
+    setSlideBackgroundGradient 
+} from './model/functions/slide.js'
+import { 
+    addTextObject, 
+    addImageObject, 
+    addFigureObject 
+} from './model/functions/objects.js'
+
+function createTestPresentation(): Presentation {
+    let presentation = createPresentation(generateId(), "Test presentation")
+
+    presentation = addSlide(presentation, {
+        id: generateId(),
+        slideName: "First slide"
+    })
+    let slide1 = presentation.slides[0]
+
+    slide1 = setSlideBackgroundColor(slide1, "#f0f0f0")
+    slide1 = addTextObject(slide1, {
+        id: generateId(),
+        spans: [
+            { text: 'Добро ', style: { fontFamily: 'Arial', fontSize: 48, fontColor: '#333333', fontStyle: [] } },
+            { text: 'пожаловать ', style: { fontFamily: 'Arial', fontSize: 48, fontColor: '#d32f2f', fontStyle: ['bold'] } },
+            { text: 'в редактор!', style: { fontFamily: 'Georgia', fontSize: 48, fontColor: '#1976d2', fontStyle: ['italic'] } }
+        ],
+        position: {x: 50, y: 50},
+        size: {width: 300, height: 50},
+        textLayout: 'center'
+    })
+
+    presentation = addSlide(presentation, { id: generateId(), slideName: 'Фон-картинка' })
+    let slide2 = presentation.slides[1]
+
+    slide2 = addFigureObject(slide2, {
+        id: generateId(),
+        position: { x: 175, y: 100 },
+        size: { width: 600, height: 400 },
+        figureStyle: { shape: 'rectangle', fillColor: 'rgba(255, 255, 255, 0.85)', strokeColor: '#000000', strokeWidth: 2 }
+    })
+
+    slide2 = addTextObject(slide2, {
+        id: generateId(),
+        position: { x: 200, y: 120 },
+        size: { width: 560, height: 50 },
+        textLayout: 'center',
+        spans: [{ text: 'Текст поверх фигуры', style: { fontFamily: 'Arial', fontSize: 24, fontColor: '#000000', fontStyle: ['bold'] } }]
+    })
+
+    presentation = addSlide(presentation, { id: generateId(), slideName: 'Объекты' })
+    let slide3 = presentation.slides[2]
+
+    slide3 = setSlideBackgroundGradient(slide3, { colors: ['#001251', '#952523'], angle: 90 })
+
+
+    slide3 = addFigureObject(slide3, {
+        id: generateId(),
+        position: { x: 400, y: 50 },
+        size: { width: 150, height: 150 },
+        figureStyle: { shape: 'circle', fillColor: '#4caf50', strokeColor: '#2e7d32', strokeWidth: 5 }
+    })
+
+    slide3 = addFigureObject(slide3, {
+        id: generateId(),
+        position: { x: 600, y: 50 },
+        size: { width: 150, height: 150 },
+        figureStyle: { shape: 'triangle', fillColor: '#ffeb3b', strokeColor: '#fbc02d', strokeWidth: 3 }
+    })
+
+    presentation = {
+        ...presentation,
+        slides: [slide1, slide2, slide3]
+    }
+
+    return presentation
+}
+
+export {
+    createTestPresentation,
+}
+
+src/index.tsx
+import { createRoot } from 'react-dom/client'
+import { Provider } from 'react-redux'
+import { App } from './components/app/App.js'
+import { store } from './store/index.js'
+import { setPresentation } from './store/slices/presentationSlice.js'
+import { createTestPresentation } from './data.js'
+
+store.dispatch(setPresentation(createTestPresentation()))
+
+const root = createRoot(document.getElementById('root')!)
+
+root.render(
+  <Provider store={store}>
+    <App />
+  </Provider>
+)
+
+
+src/model/functions/objects.ts
+import type { Slide, Background } from "../types/slide.js"
+import type { Filter, Animation, Size, Point, TextStyle, FigureStyle, TextSpan, SlideObject } from "../types/objects.js"
+
+type TextObjectArgs = {
+    id: string,
+    spans: TextSpan[]
+    position: Point,
+    size: Size,
+    textLayout: 'left' | 'center' | 'right'
+}
+type ImageObjectArgs = {
+    id: string,
+    url: string,
+    position: Point,
+    size: Size,
+    filters: Filter
+}
+
+type FigureObjectArgs = {
+    id: string,
+    position: Point,
+    size: Size,
+    figureStyle: FigureStyle
+}
+
+function modifyObject(slide: Slide, objectId: string, modifyFn: (obj: SlideObject) => SlideObject): Slide {
+    return {
+        ...slide,
+        objects: slide.objects.map(obj => 
+            obj.id === objectId ? modifyFn(obj) : obj
+        )
+    }
+}
+
+function addTextObject(slide: Slide, {id, spans, position, size, textLayout}: TextObjectArgs): Slide {
+    return {
+        ...slide,
+        objects: [...slide.objects, {
+            type: 'text',
+            id,
+            position,
+            size,
+            spans,
+            textLayout
+        }],
+    }
+}
+
+function addImageObject(slide: Slide, {id, url, position, size, filters}: ImageObjectArgs): Slide {
+    return {
+        ...slide,
+        objects: [...slide.objects, {
+            type: 'image',
+            id,
+            position,
+            size,
+            src: url,
+            filters: filters
+        }]
+    }
+}
+
+function addFigureObject(slide: Slide, {id, position, size, figureStyle}: FigureObjectArgs): Slide {
+    return {
+        ...slide,
+        objects: [...slide.objects, {
+            type: 'figure',
+            id,
+            position,
+            size,
+            figureStyle
+        }]
+    }
+}
+
+type RemoveObjectsArgs = {
+    objectIds: string[]
+}
+
+function removeObjects(slide: Slide, { objectIds }: RemoveObjectsArgs): Slide {
+    return {
+        ...slide,
+        objects: slide.objects.filter(obj => !objectIds.includes(obj.id))
+    }
+}
+
+type ObjectPositionUpdate = {
+    objectId: string
+    position: Point
+}
+
+type MoveObjectsProps = {
+    updates: ObjectPositionUpdate[]
+}
+
+function moveObjects(slide: Slide, { updates }: MoveObjectsProps): Slide {
+    const updateMap = new Map(updates.map(u => [u.objectId, u.position]))
+
+    return {
+        ...slide,
+        objects: slide.objects.map(obj => {
+            const newPos = updateMap.get(obj.id)
+            return newPos 
+                ? { ...obj, position: newPos }
+                : obj
+        })
+    }
+}
+
+type ObjectSizeUpdate = {
+    objectId: string;
+    size: Size
+}
+
+type ResizeObjectsProps = {
+    updates: ObjectSizeUpdate[]
+}
+
+function resizeObjects(slide: Slide, { updates }: ResizeObjectsProps): Slide {
+    const updateMap = new Map(updates.map(u => [u.objectId, u.size]))
+    
+    return {
+        ...slide,
+        objects: slide.objects.map(obj => {
+            const newSize = updateMap.get(obj.id)
+            if (newSize && newSize.width > 0 && newSize.height > 0) {
+                return {...obj, size: newSize}
+            }
+            return obj
+        })
+    }
+}
+
+type UpdateTextStyleArgs = {
+    objectId: string
+    newTextStyle: TextStyle
+}
+
+function updateTextObjectStyle(slide: Slide, { objectId, newTextStyle }: UpdateTextStyleArgs): Slide {
+    return modifyObject(slide, objectId, obj => {
+        if (obj.type === 'text') {
+            return {
+                ...obj,
+                spans: obj.spans.map(span => ({
+                    ...span,
+                    style: newTextStyle
+                }))
+            }
+        }
+        return obj
+    })
+}
+
+
+type UpdateImageStyleArgs = {
+    objectId: string
+    newFilter: Filter
+}
+
+function updateImageObjectStyle(slide: Slide, { objectId, newFilter }: UpdateImageStyleArgs): Slide {
+    return modifyObject(slide, objectId, obj => {
+        if (obj.type === 'image') {
+            return {
+                ...obj,
+                filters: newFilter
+            }
+        }
+        return obj
+    })
+}
+
+type UpdateFigureStyleArgs = {
+    objectId: string
+    newFigureStyle: FigureStyle
+}
+
+function updateFigureObjectStyle(slide: Slide, { objectId, newFigureStyle }: UpdateFigureStyleArgs): Slide {
+    return modifyObject(slide, objectId, obj => {
+        if (obj.type === 'figure') {
+            return {
+                ...obj,
+                figureStyle: newFigureStyle
+            }
+        }
+        return obj
+    })
+}
+
+type UpdateTextContentArgs = {
+    objectId: string
+    newText: string
+}
+
+function updateTextContent(slide: Slide, {objectId, newText} : UpdateTextContentArgs): Slide {
+    return {
+        ...slide,
+        objects: slide.objects.map(obj => {
+            if (obj.id === objectId && obj.type === 'text') {
+                const baseStyle = obj.spans[0]?.style || { fontSize: 24, fontColor: '#000000', fontStyle: [] }
+                const lines = newText.split('\n')
+                const newSpans = lines.map((line, idx) => ({
+                    text: idx    === lines.length - 1 ? line : line + '\n',
+                    style: {...baseStyle}
+                }))
+                return {
+                    ...obj,
+                    spans: newSpans
+                }
+            }
+            return obj
+        })
+    }
+}
+
+type ReorderObjectArgs = {
+    objectId: string
+}
+
+function bringToFront(slide: Slide, { objectId }: ReorderObjectArgs): Slide {
+    const objectIndex = slide.objects.findIndex(obj => obj.id === objectId)
+    if (objectIndex === -1 || objectIndex === slide.objects.length - 1) return slide
+
+    const objectToMove = slide.objects[objectIndex]
+    const otherObjects = slide.objects.filter(obj => obj.id !== objectId)
+
+    return {
+        ...slide,
+        objects: [...otherObjects, objectToMove]
+    }
+}
+
+function sendToBack(slide: Slide, { objectId }: ReorderObjectArgs): Slide {
+    const objectIndex = slide.objects.findIndex(obj => obj.id === objectId)
+    if (objectIndex <= 0) return slide
+
+    const objectToMove = slide.objects[objectIndex]
+    const otherObjects = slide.objects.filter(obj => obj.id !== objectId)
+
+    return {
+        ...slide,
+        objects: [objectToMove, ...otherObjects]
+    }
+}
+
+export {
+    addTextObject,
+    addImageObject,
+    addFigureObject,
+    removeObjects,
+    moveObjects,
+    resizeObjects,
+    updateTextObjectStyle,
+    updateImageObjectStyle,
+    updateFigureObjectStyle,
+    updateTextContent,
+    bringToFront,
+    sendToBack
+}
+
+export type {
+    TextObjectArgs,
+    ImageObjectArgs,
+    FigureObjectArgs,
+    ObjectSizeUpdate,
+    UpdateTextStyleArgs,
+    UpdateImageStyleArgs,
+    UpdateFigureStyleArgs,
+    ReorderObjectArgs
+}
+
+src/model/functions/presentation.ts
+import type { Presentation } from "../types/presentation.js"
+import type { Slide } from "../types/slide.js"
+
+type AddSlideArgs = {
+    id: string,
+    slideName: string,
+    insertIndex?: number
+}
+
+function generateId(): string {
+  const timestamp = Date.now().toString(36)
+  const randomPart = Math.random().toString(36).substring(2, 8)
+  return `${timestamp}-${randomPart}`
+}
+
+function createPresentation(id: string, name: string): Presentation {
+    return {
+        id: id,
+        name,
+        slides: []
+    }
+}
+
+function updatePresentationName(presentation: Presentation, name: string): Presentation {
+    return {
+        ...presentation,
+        name
+    }
+}
+
+function savePresentation(presentation: Presentation): string {
+    return JSON.stringify(presentation)
+}
+
+function loadPresentation(json: string): Presentation {
+    return JSON.parse(json)
+}
+
+function addSlide(presentation: Presentation, {id, slideName, insertIndex}: AddSlideArgs): Presentation {
+    if (insertIndex !== undefined && (insertIndex < 0 || insertIndex > presentation.slides.length)) {
+        return presentation
+    }
+    const idx = insertIndex ?? presentation.slides.length
+    const slide: Slide = {
+        id: id,
+        name: slideName,
+        background: {type: 'color', color: 'white'},
+        objects: []
+    } 
+
+    return {
+        ...presentation,
+        slides: [
+            ...presentation.slides.slice(0, idx),
+            slide,
+            ...presentation.slides.slice(idx)
+        ]
+    }
+}
+
+function removeSlides(presentation: Presentation, slideIds: string[]): Presentation {
+    return {
+        ...presentation,
+        slides: (presentation.slides).filter(slide => !slideIds.includes(slide.id))
+    }
+}
+
+function moveSlide(presentation: Presentation, slideId: string, newIndex: number): Presentation {
+    if (!presentation.slides) {
+        return presentation
+    }
+
+    const oldIndex = presentation.slides?.findIndex(slide => slide.id === slideId)
+
+    if (oldIndex === -1) return presentation
+
+    const slide = presentation.slides[oldIndex]
+
+    const withoutSlide = [
+        ...presentation.slides.slice(0, oldIndex),
+        ...presentation.slides.slice(oldIndex + 1)
+    ]
+
+    const updatedSlides = [
+        ...withoutSlide.slice(0, newIndex),
+        {...slide},
+        ...withoutSlide.slice(newIndex)
+    ]
+
+    return {
+        ...presentation,
+        slides: updatedSlides
+    }
+}
+
+function duplicateSlide(presentation: Presentation, slideId: string, duplicateSlideId: string): Presentation {
+    if (!presentation.slides) return presentation
+
+    const slideIndex = presentation.slides.findIndex(slide => slide.id === slideId)
+
+    if (slideIndex === -1) return presentation
+
+    const slide = presentation.slides[slideIndex]
+
+    const clonedSlide = structuredClone(slide)
+
+    clonedSlide.id = duplicateSlideId
+
+    const updatedSlides = [
+        ...presentation.slides.slice(0, slideIndex + 1),
+        clonedSlide,
+        ...presentation.slides.slice(slideIndex + 1)
+    ]
+
+    return {
+        ...presentation,
+        slides: updatedSlides
+    }
+}
+
+    type ModifySlideArgs = {
+        slideId: string
+        operation: (slide: Slide, args: any) => Slide
+        args: any
+    }
+
+    function modifySlide(presentation: Presentation, { slideId, operation, args }: ModifySlideArgs): Presentation
+    {
+        return {
+            ...presentation,
+            slides: presentation.slides.map(slide =>
+                slide.id === slideId
+                    ? operation(slide, args)
+                    : slide
+            )
+        }
+    }
+
+
+export {
+    updatePresentationName,
+    createPresentation,
+    savePresentation,
+    loadPresentation,
+    addSlide,
+    removeSlides,
+    generateId,
+    moveSlide,
+    duplicateSlide,
+    modifySlide
+}
+
+src/model/functions/slide.ts
+import { Slide } from "../types/slide.js"
+
+function setSlideBackgroundColor(slide: Slide, color: string): Slide {
+    return {
+        ...slide,
+        background: { type: 'color', color }
+    }
+}
+
+function setSlideBackgroundImage(slide: Slide, imageUrl: string): Slide {
+    return {
+        ...slide,
+        background: { type: 'image', src: imageUrl }
+    }
+}
+
+type GradientArgs = {
+    colors: string[]
+    angle?: number
+    gradientType?: 'linear' | 'radial'
+}
+
+function setSlideBackgroundGradient(slide: Slide, { colors, angle, gradientType = 'linear' }: GradientArgs): Slide {
+    return {
+        ...slide,
+        background: { type: 'gradient', colors, angle, gradientType }
+    }
+}
+
+function clearSlideBackground(slide: Slide): Slide {
+    return {
+        ...slide,
+        background: { type: 'none' }
+    }
+}
+
+export {
+    setSlideBackgroundColor,
+    setSlideBackgroundImage,
+    setSlideBackgroundGradient,
+    clearSlideBackground
+}
+
+src/model/types/objects.ts
+type SlideObject = TextObject | ImageObject | FigureObject
+
+type TextObject = BaseObject & {
+    type: 'text'
+    spans: TextSpan[]
+    textLayout: 'left' | 'center' | 'right'
+}
+
+type ImageObject = BaseObject & {
+    type: 'image'
+    src: string
+    filters?: Filter
+}
+
+type FigureObject = BaseObject & {
+    type: 'figure'
+    figureStyle: FigureStyle
+}
+
+type BaseObject = {
+    id: string
+    position: Point
+    size: Size
+    type: 'figure' | 'image' | 'text'
+    animation?: Animation
+}
+
+type Animation = {
+    type: 'fade-in' | 'slide-in' | 'bounce'
+    duration: number
+    delay: number
+}
+
+type Filter = {
+    blur?: number
+    brightness?: number
+}
+
+type FigureStyle = {
+    shape: 'rectangle' | 'circle' | 'triangle'
+    fillColor: string
+    strokeColor: string
+    strokeWidth: number
+}
+
+type TextStyle = {
+    fontFamily: string
+    fontSize: number
+    fontColor: string
+    fontStyle: Array<'bold' | 'italic' | 'underline' | 'strikethrough'>
+}
+
+type TextSpan = {
+    text: string
+    style: TextStyle
+}
+
+type Size = {
+    width: number
+    height: number
+}
+
+type Point = {
+    x: number
+    y: number
+}
+
+export type { 
+    TextObject, 
+    ImageObject, 
+    SlideObject,
+    FigureObject,
+    Animation,
+    Filter,
+    Size,
+    Point,
+    TextStyle,
+    FigureStyle,
+    TextSpan
+}
+
+src/model/types/presentation.ts
+import type { Slide } from './slide.js'
+
+type Presentation = {
+    id: string
+    name: string
+    slides: Slide[]
+}
+
+export type { 
+    Presentation 
+}
+
+src/model/types/slide.ts
+import type { SlideObject } from "./objects.js"
+
+type Slide = {
+    id: string
+    name?: string
+    background: Background
+    objects: SlideObject[]
+}
+
+type Background = BackgroundNone | BackgroundColor | BackGroundImage | BackgroundGradient
+
+type BackgroundNone = {
+    type: 'none'
+}
+
+type BackgroundColor = {
+    type: 'color'
+    color: string
+}
+
+type BackGroundImage = {
+    type: 'image'
+    src: string
+}
+
+type BackgroundGradient = {
+    type: 'gradient'
+    colors: string[]
+    angle?: number
+    gradientType?: 'linear' | 'radial'
+}
+
+export type {
+    Slide, 
+    Background,
+    BackgroundNone,
+    BackgroundColor,
+    BackGroundImage,
+    BackgroundGradient,
+}
+
+src/store/hooks.ts
+import { useDispatch, useSelector } from 'react-redux';
+import type { AppDispatch, RootState } from './index.js';
+
+const useAppDispatch = useDispatch.withTypes<AppDispatch>();
+const useAppSelector = useSelector.withTypes<RootState>();
+
+export { useAppDispatch, useAppSelector };
+
+
+src/store/index.ts
+import { combineReducers, configureStore } from '@reduxjs/toolkit';
+import historyReducer from './slices/historySlice.js';
+import presentationReducer from './slices/presentationSlice.js';
+import { historyListener } from './listenerMiddleware.js';
+
+const rootReducer = combineReducers({
+  presentation: presentationReducer,
+  history: historyReducer,
+});
+
+type RootState = ReturnType<typeof rootReducer>;
+
+const store = configureStore({
+  reducer: rootReducer,
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware().prepend(historyListener.middleware),
+});
+
+type AppDispatch = typeof store.dispatch;
+
+export type {
+  RootState,
+  AppDispatch
+}
+
+export { store };
+
+src/store/listenerMiddleware.ts
+import { createListenerMiddleware } from '@reduxjs/toolkit';
+import type { RootState } from './index.js';
+import { clearHistory, pushHistory } from './slices/historySlice.js';
+import {
+  restorePresentation,
+  setPresentation,
+} from './slices/presentationSlice.js';
+
+const historyListener = createListenerMiddleware<RootState>();
+
+historyListener.startListening({
+  actionCreator: setPresentation,
+  effect: (_action, listenerApi) => {
+    listenerApi.dispatch(clearHistory());
+  },
+});
+
+historyListener.startListening({
+  predicate: (action, currentState, originalState) => {
+    if (action.type === setPresentation.type) return false;
+    if (action.type === restorePresentation.type) return false;
+
+    return (
+      originalState.presentation.presentation !== null &&
+      originalState.presentation.presentation !==
+        currentState.presentation.presentation
+    );
+  },
+  effect: (_action, listenerApi) => {
+    const previousPresentation =
+      listenerApi.getOriginalState().presentation.presentation;
+
+    if (previousPresentation) {
+      listenerApi.dispatch(pushHistory(previousPresentation));
+    }
+  },
+});
+
+export { historyListener };
+
+
+src/store/slices/historySlice.ts
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type { Presentation } from '../../model/types/presentation.js';
+
+export interface HistoryState {
+  past: Presentation[];
+  future: Presentation[];
+}
+
+const initialState: HistoryState = {
+  past: [],
+  future: [],
+};
+
+const historySlice = createSlice({
+  name: 'history',
+  initialState,
+  reducers: {
+    pushHistory: (state, action: PayloadAction<Presentation>) => {
+      state.past.push(action.payload);
+      state.future = [];
+    },
+    undo: (state, action: PayloadAction<Presentation>) => {
+      const previous = state.past.pop();
+      if (!previous) return;
+
+      state.future.unshift(action.payload);
+    },
+    redo: (state, action: PayloadAction<Presentation>) => {
+      const next = state.future.shift();
+      if (!next) return;
+
+      state.past.push(action.payload);
+    },
+    clearHistory: (state) => {
+      state.past = [];
+      state.future = [];
+    },
+  },
+});
+
+export const { pushHistory, undo, redo, clearHistory } = historySlice.actions;
+export default historySlice.reducer;
+
+
+src/store/slices/presentationSlice.ts
+import { createSlice, current, type PayloadAction } from '@reduxjs/toolkit';
+import type { Presentation } from '../../model/types/presentation.js';
+import type { Slide } from '../../model/types/slide.js';
+import type { FigureStyle, Filter, Point, TextStyle } from '../../model/types/objects.js';
+import {
+  addSlide as addSlideFn,
+  removeSlides as removeSlidesFn,
+  moveSlide as moveSlideFn,
+  duplicateSlide as duplicateSlideFn,
+  updatePresentationName as updatePresentationNameFn,
+  modifySlide as modifySlideFn,
+} from '../../model/functions/presentation.js';
+import {
+  addTextObject as addTextObjectFn,
+  addImageObject as addImageObjectFn,
+  addFigureObject as addFigureObjectFn,
+  removeObjects as removeObjectsFn,
+  moveObjects as moveObjectsFn,
+  resizeObjects as resizeObjectsFn,
+  updateTextObjectStyle as updateTextObjectStyleFn,
+  updateImageObjectStyle as updateImageObjectStyleFn,
+  updateFigureObjectStyle as updateFigureObjectStyleFn,
+  updateTextContent as updateTextContentFn,
+  bringToFront as bringToFrontFn,
+  sendToBack as sendToBackFn,
+  type TextObjectArgs,
+  type ImageObjectArgs,
+  type FigureObjectArgs,
+  type ObjectSizeUpdate,
+} from '../../model/functions/objects.js';
+import {
+  setSlideBackgroundColor as setSlideBackgroundColorFn,
+  setSlideBackgroundImage as setSlideBackgroundImageFn,
+  setSlideBackgroundGradient as setSlideBackgroundGradientFn,
+  clearSlideBackground as clearSlideBackgroundFn,
+} from '../../model/functions/slide.js';
+
+export interface PresentationState {
+  presentation: Presentation | null;
+  activeSlideId: string | null;
+  selectedObjectIds: string[];
+  isPreviewMode: boolean;
+}
+
+type AddSlidePayload = {
+  id: string;
+  slideName: string;
+  insertIndex?: number;
+};
+
+type RemoveSlidesPayload = {
+  slideIds: string[];
+};
+
+type MoveSlidePayload = {
+  slideId: string;
+  newIndex: number;
+};
+
+type DuplicateSlidePayload = {
+  slideId: string;
+  newSlideId: string;
+};
+
+type SlidePayload = {
+  slideId: string;
+};
+
+type ObjectPositionUpdate = {
+  objectId: string;
+  position: Point;
+};
+
+type AddTextObjectPayload = {
+  slideId: string;
+  args: TextObjectArgs;
+};
+
+type AddImageObjectPayload = {
+  slideId: string;
+  args: ImageObjectArgs;
+};
+
+type AddFigureObjectPayload = {
+  slideId: string;
+  args: FigureObjectArgs;
+};
+
+type RemoveObjectsPayload = {
+  slideId: string;
+  objectIds: string[];
+};
+
+type MoveObjectsPayload = {
+  slideId: string;
+  updates: ObjectPositionUpdate[];
+};
+
+type ResizeObjectsPayload = {
+  slideId: string;
+  updates: ObjectSizeUpdate[];
+};
+
+type UpdateTextObjectStylePayload = {
+  slideId: string;
+  objectId: string;
+  newTextStyle: TextStyle;
+};
+
+type UpdateImageObjectStylePayload = {
+  slideId: string;
+  objectId: string;
+  newFilter: Filter;
+};
+
+type UpdateFigureObjectStylePayload = {
+  slideId: string;
+  objectId: string;
+  newFigureStyle: FigureStyle;
+};
+
+type UpdateTextContentPayload = {
+  slideId: string;
+  objectId: string;
+  newText: string;
+};
+
+type ReorderObjectPayload = {
+  slideId: string;
+  objectId: string;
+};
+
+type BackgroundColorPayload = {
+  slideId: string;
+  color: string;
+};
+
+type BackgroundImagePayload = {
+  slideId: string;
+  src: string;
+};
+
+type BackgroundGradientPayload = {
+  slideId: string;
+  colors: string[];
+  angle?: number;
+  gradientType?: 'linear' | 'radial';
+};
+
+const initialState: PresentationState = {
+  presentation: null,
+  activeSlideId: null,
+  selectedObjectIds: [],
+  isPreviewMode: false,
+};
+
+function selectSlide(state: PresentationState, slideId: string | null): void {
+  state.activeSlideId = slideId;
+  state.selectedObjectIds = [];
+}
+
+function applySlideModification(
+  state: PresentationState,
+  slideId: string,
+  operation: (slide: Slide, args: any) => Slide,
+  args: any,
+): void {
+  if (!state.presentation) return;
+  if (!state.presentation.slides.some(slide => slide.id === slideId)) return;
+
+  state.presentation = modifySlideFn(state.presentation, {
+    slideId,
+    operation,
+    args,
+  });
+}
+
+const presentationSlice = createSlice({
+  name: 'presentation',
+  initialState,
+  reducers: {
+    setPresentation: (state, action: PayloadAction<Presentation>) => {
+      state.presentation = action.payload;
+      state.activeSlideId = action.payload.slides[0]?.id ?? null;
+      state.selectedObjectIds = [];
+      state.isPreviewMode = false;
+    },
+    restorePresentation: (state, action: PayloadAction<Presentation>) => {
+      state.presentation = action.payload;
+      state.selectedObjectIds = [];
+
+      const activeSlideExists = state.activeSlideId
+        ? action.payload.slides.some(slide => slide.id === state.activeSlideId)
+        : false;
+
+      if (!activeSlideExists) {
+        state.activeSlideId = action.payload.slides[0]?.id ?? null;
+      }
+    },
+    setActiveSlide: (state, action: PayloadAction<string>) => {
+      if (!state.presentation?.slides.some(slide => slide.id === action.payload)) return;
+      selectSlide(state, action.payload);
+    },
+    goToNextSlide: (state) => {
+      const slides = state.presentation?.slides;
+      if (!slides || slides.length === 0) return;
+
+      const currentIndex = state.activeSlideId
+        ? slides.findIndex(slide => slide.id === state.activeSlideId)
+        : -1;
+      const nextIndex = Math.min(Math.max(currentIndex + 1, 0), slides.length - 1);
+
+      selectSlide(state, slides[nextIndex].id);
+    },
+    goToPrevSlide: (state) => {
+      const slides = state.presentation?.slides;
+      if (!slides || slides.length === 0) return;
+
+      const currentIndex = state.activeSlideId
+        ? slides.findIndex(slide => slide.id === state.activeSlideId)
+        : -1;
+      const prevIndex = Math.max(currentIndex - 1, 0);
+
+      selectSlide(state, slides[prevIndex].id);
+    },
+    setSelectedObjects: (state, action: PayloadAction<string[]>) => {
+      state.selectedObjectIds = action.payload;
+    },
+    toggleSelectObject: (state, action: PayloadAction<string>) => {
+      const index = state.selectedObjectIds.indexOf(action.payload);
+      if (index === -1) {
+        state.selectedObjectIds.push(action.payload);
+      } else {
+        state.selectedObjectIds.splice(index, 1);
+      }
+    },
+    clearSelection: (state) => {
+      state.selectedObjectIds = [];
+    },
+    setPreviewMode: (state, action: PayloadAction<boolean>) => {
+      state.isPreviewMode = action.payload;
+    },
+    updatePresentationName: (state, action: PayloadAction<string>) => {
+      if (!state.presentation || state.presentation.name === action.payload) return;
+      state.presentation = updatePresentationNameFn(state.presentation, action.payload);
+    },
+    addSlide: (state, action: PayloadAction<AddSlidePayload>) => {
+      if (!state.presentation) return;
+
+      const updated = addSlideFn(state.presentation, action.payload);
+      if (updated === state.presentation) return;
+
+      state.presentation = updated;
+      if (!state.activeSlideId) {
+        state.activeSlideId = action.payload.id;
+      }
+    },
+    removeSlides: (state, action: PayloadAction<RemoveSlidesPayload>) => {
+      if (!state.presentation) return;
+
+      const { slideIds } = action.payload;
+      if (slideIds.length === 0) return;
+      if (!state.presentation.slides.some(slide => slideIds.includes(slide.id))) return;
+
+      const activeIndex = state.activeSlideId
+        ? state.presentation.slides.findIndex(slide => slide.id === state.activeSlideId)
+        : -1;
+      const activeWasRemoved = Boolean(
+        state.activeSlideId && slideIds.includes(state.activeSlideId),
+      );
+
+      const updated = removeSlidesFn(state.presentation, slideIds);
+      state.presentation = updated;
+
+      if (activeWasRemoved) {
+        const nextIndex = Math.min(Math.max(activeIndex, 0), updated.slides.length - 1);
+        state.activeSlideId = updated.slides[nextIndex]?.id ?? null;
+      } else if (!state.activeSlideId) {
+        state.activeSlideId = updated.slides[0]?.id ?? null;
+      }
+
+      state.selectedObjectIds = [];
+    },
+    moveSlide: (state, action: PayloadAction<MoveSlidePayload>) => {
+      if (!state.presentation) return;
+
+      const { slideId, newIndex } = action.payload;
+      if (newIndex < 0 || newIndex >= state.presentation.slides.length) return;
+
+      const oldIndex = state.presentation.slides.findIndex(slide => slide.id === slideId);
+      if (oldIndex === -1 || oldIndex === newIndex) return;
+
+      state.presentation = moveSlideFn(state.presentation, slideId, newIndex);
+    },
+    duplicateSlide: (state, action: PayloadAction<DuplicateSlidePayload>) => {
+      if (!state.presentation) return;
+      if (!state.presentation.slides.some(slide => slide.id === action.payload.slideId)) return;
+
+      state.presentation = duplicateSlideFn(
+        current(state.presentation),
+        action.payload.slideId,
+        action.payload.newSlideId,
+      );
+    },
+    addTextObject: (state, action: PayloadAction<AddTextObjectPayload>) => {
+      applySlideModification(state, action.payload.slideId, addTextObjectFn, action.payload.args);
+    },
+    addImageObject: (state, action: PayloadAction<AddImageObjectPayload>) => {
+      applySlideModification(state, action.payload.slideId, addImageObjectFn, action.payload.args);
+    },
+    addFigureObject: (state, action: PayloadAction<AddFigureObjectPayload>) => {
+      applySlideModification(state, action.payload.slideId, addFigureObjectFn, action.payload.args);
+    },
+    removeObjects: (state, action: PayloadAction<RemoveObjectsPayload>) => {
+      applySlideModification(state, action.payload.slideId, removeObjectsFn, {
+        objectIds: action.payload.objectIds,
+      });
+    },
+    moveObjects: (state, action: PayloadAction<MoveObjectsPayload>) => {
+      applySlideModification(state, action.payload.slideId, moveObjectsFn, {
+        updates: action.payload.updates,
+      });
+    },
+    resizeObjects: (state, action: PayloadAction<ResizeObjectsPayload>) => {
+      applySlideModification(state, action.payload.slideId, resizeObjectsFn, {
+        updates: action.payload.updates,
+      });
+    },
+    updateTextObjectStyle: (state, action: PayloadAction<UpdateTextObjectStylePayload>) => {
+      applySlideModification(state, action.payload.slideId, updateTextObjectStyleFn, {
+        objectId: action.payload.objectId,
+        newTextStyle: action.payload.newTextStyle,
+      });
+    },
+    updateImageObjectStyle: (state, action: PayloadAction<UpdateImageObjectStylePayload>) => {
+      applySlideModification(state, action.payload.slideId, updateImageObjectStyleFn, {
+        objectId: action.payload.objectId,
+        newFilter: action.payload.newFilter,
+      });
+    },
+    updateFigureObjectStyle: (state, action: PayloadAction<UpdateFigureObjectStylePayload>) => {
+      applySlideModification(state, action.payload.slideId, updateFigureObjectStyleFn, {
+        objectId: action.payload.objectId,
+        newFigureStyle: action.payload.newFigureStyle,
+      });
+    },
+    updateTextContent: (state, action: PayloadAction<UpdateTextContentPayload>) => {
+      applySlideModification(state, action.payload.slideId, updateTextContentFn, {
+        objectId: action.payload.objectId,
+        newText: action.payload.newText,
+      });
+    },
+    bringToFront: (state, action: PayloadAction<ReorderObjectPayload>) => {
+      applySlideModification(state, action.payload.slideId, bringToFrontFn, {
+        objectId: action.payload.objectId,
+      });
+    },
+    sendToBack: (state, action: PayloadAction<ReorderObjectPayload>) => {
+      applySlideModification(state, action.payload.slideId, sendToBackFn, {
+        objectId: action.payload.objectId,
+      });
+    },
+    setSlideBackgroundColor: (state, action: PayloadAction<BackgroundColorPayload>) => {
+      applySlideModification(state, action.payload.slideId, setSlideBackgroundColorFn, action.payload.color);
+    },
+    setSlideBackgroundImage: (state, action: PayloadAction<BackgroundImagePayload>) => {
+      applySlideModification(state, action.payload.slideId, setSlideBackgroundImageFn, action.payload.src);
+    },
+    setSlideBackgroundGradient: (state, action: PayloadAction<BackgroundGradientPayload>) => {
+      applySlideModification(state, action.payload.slideId, setSlideBackgroundGradientFn, {
+        colors: action.payload.colors,
+        angle: action.payload.angle,
+        gradientType: action.payload.gradientType,
+      });
+    },
+    clearSlideBackground: (state, action: PayloadAction<SlidePayload>) => {
+      applySlideModification(state, action.payload.slideId, clearSlideBackgroundFn, undefined);
+    },
+  },
+});
+
+export const {
+  setPresentation,
+  restorePresentation,
+  setActiveSlide,
+  goToNextSlide,
+  goToPrevSlide,
+  setSelectedObjects,
+  toggleSelectObject,
+  clearSelection,
+  setPreviewMode,
+  updatePresentationName,
+  addSlide,
+  removeSlides,
+  moveSlide,
+  duplicateSlide,
+  addTextObject,
+  addImageObject,
+  addFigureObject,
+  removeObjects,
+  moveObjects,
+  resizeObjects,
+  updateTextObjectStyle,
+  updateImageObjectStyle,
+  updateFigureObjectStyle,
+  updateTextContent,
+  bringToFront,
+  sendToBack,
+  setSlideBackgroundColor,
+  setSlideBackgroundImage,
+  setSlideBackgroundGradient,
+  clearSlideBackground,
+} = presentationSlice.actions;
+
+export default presentationSlice.reducer;
+
+
+src/store/slices/selectors.ts
+import { createSelector } from '@reduxjs/toolkit';
+import type { RootState } from '../index.js';
+import type { Slide } from '../../model/types/slide.js';
+import type { SlideObject } from '../../model/types/objects.js';
+
+const EMPTY_SLIDES: Slide[] = [];
+
+const getPresentation = (state: RootState) => state.presentation.presentation;
+
+const getSlides = (state: RootState): Slide[] =>
+  state.presentation.presentation?.slides ?? EMPTY_SLIDES;
+
+const getActiveSlideId = (state: RootState) => state.presentation.activeSlideId;
+
+const getSelectedObjectIds = (state: RootState) =>
+  state.presentation.selectedObjectIds;
+
+const getIsPreviewMode = (state: RootState) =>
+  state.presentation.isPreviewMode;
+
+const getActiveSlide = createSelector(
+  [getPresentation, getActiveSlideId],
+  (presentation, activeSlideId): Slide | null => {
+    if (!presentation || !activeSlideId) return null;
+    return presentation.slides.find(slide => slide.id === activeSlideId) ?? null;
+  },
+);
+
+const getSelectedObjects = createSelector(
+  [getActiveSlide, getSelectedObjectIds],
+  (slide, selectedIds): SlideObject[] => {
+    if (!slide) return [];
+    return slide.objects.filter(obj => selectedIds.includes(obj.id));
+  },
+);
+
+const getCanUndo = (state: RootState) => state.history.past.length > 0;
+
+const getCanRedo = (state: RootState) => state.history.future.length > 0;
+
+export {
+  getPresentation,
+  getSlides,
+  getActiveSlideId,
+  getActiveSlide,
+  getSelectedObjectIds,
+  getSelectedObjects,
+  getCanUndo,
+  getCanRedo,
+  getIsPreviewMode,
+};
+
+
+src/store/thunks/history.ts
+import type { ThunkAction, UnknownAction } from '@reduxjs/toolkit';
+import type { RootState } from '../index.js';
+import {
+  redo as redoHistory,
+  undo as undoHistory,
+} from '../slices/historySlice.js';
+import { restorePresentation } from '../slices/presentationSlice.js';
+
+type AppThunk<ReturnType = void> = ThunkAction<ReturnType, RootState, unknown, UnknownAction>;
+
+const undo = (): AppThunk => (dispatch, getState) => {
+  const { past } = getState().history;
+  const currentPresentation = getState().presentation.presentation;
+
+  if (!currentPresentation || past.length === 0) return;
+
+  const previousPresentation = past[past.length - 1];
+  dispatch(undoHistory(currentPresentation));
+  dispatch(restorePresentation(previousPresentation));
+};
+
+const redo = (): AppThunk => (dispatch, getState) => {
+  const { future } = getState().history;
+  const currentPresentation = getState().presentation.presentation;
+
+  if (!currentPresentation || future.length === 0) return;
+
+  const nextPresentation = future[0];
+  dispatch(redoHistory(currentPresentation));
+  dispatch(restorePresentation(nextPresentation));
+};
+
+export { undo, redo };
+export type { AppThunk };
+
+
+src/__tests__/objects.test.ts
+import { describe, it, expect } from 'vitest'
+import type { Slide } from '../model/types/slide.js'
+import {
+    addTextObject, addImageObject, addFigureObject,
+    removeObjects, moveObjects, resizeObjects,
+    updateTextObjectStyle, updateImageObjectStyle, updateFigureObjectStyle
+} from '../model/functions/objects.js'
+import type {
+    TextObjectArgs, ImageObjectArgs, FigureObjectArgs
+} from '../model/functions/objects.js'
+import type {
+    Point, Size, TextStyle, TextObject, ImageObject, FigureObject
+} from '../model/types/objects.js'
+
+const defaultPosition: Point = { x: 100, y: 100 }
+const defaultSize: Size = { width: 20, height: 30 }
+const defaultTextStyle: TextStyle = {
+    fontFamily: 'Arial', fontSize: 5, fontColor: 'black', fontStyle: []
+}
+
+function getTextArgs(id = '1-text', text = 'Привет'): TextObjectArgs {
+    return {
+        id,
+        spans: [{ text, style: defaultTextStyle }],
+        position: defaultPosition,
+        size: defaultSize,
+        textLayout: 'center'
+    }
+}
+
+function getImageArgs(id = '1-image'): ImageObjectArgs {
+    return {
+        id,
+        url: 'images/image.png',
+        position: { x: 150, y: 150 },
+        size: { width: 120, height: 180 },
+        filters: { blur: 10, brightness: 20 }
+    }
+}
+
+function getFigureArgs(id = '1-figure'): FigureObjectArgs {
+    return {
+        id,
+        position: { x: 160, y: 123 },
+        size: { width: 122, height: 123 },
+        figureStyle: { 
+            shape: 'circle', 
+            fillColor: 'red', 
+            strokeColor: 'blue', 
+            strokeWidth: 5 
+        }
+    }
+}
+
+function createTestSlide(slideName = '1-slide'): Slide {
+    return { 
+        id: slideName, 
+        name: slideName, 
+        background: { type: 'color', color: 'white' }, 
+        objects: [] 
+    }
+}
+
+function createTestSlideWithObject(slideName = '1-slide'): Slide {
+    return addTextObject(createTestSlide(slideName), getTextArgs())
+}
+
+function createTestSlideWithFewObjects(slideName: string, objects: string[]): Slide {
+    return objects.reduce(
+        (slide, objId) => addTextObject(slide, getTextArgs(objId, objId)), 
+        createTestSlide(slideName)
+    )
+}
+
+function createTestImage(slide: Slide): Slide {
+    return addImageObject(slide, getImageArgs())
+}
+
+function createTestFigure(slide: Slide): Slide {
+    return addFigureObject(slide, getFigureArgs())
+}
+
+describe('object actions', () => {
+    it('adds text object to empty slide', () => {
+        const oldSlide = createTestSlide()
+        const res = addTextObject(oldSlide, getTextArgs())
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects).toHaveLength(0)
+        expect((res.objects[0] as TextObject).spans[0].text).toBe('Привет')
+    })
+
+    it('adds text object to slide with objects', () => {
+        const oldSlide = createTestSlideWithObject()
+        const res = addTextObject(oldSlide, {
+            ...getTextArgs('2-text', 'Пока'),
+            position: { x: 50, y: 20 },
+            size: { width: 42, height: 67 }
+        })
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects).toHaveLength(1)
+        expect(res.objects).toHaveLength(2)
+        expect(res.objects[0]).not.toBe(res.objects[1])
+        expect((res.objects[1] as TextObject).spans[0].text).toBe('Пока')
+    })
+
+    it('adds image object to empty slide', () => {
+        const oldSlide = createTestSlide()
+        const res = createTestImage(oldSlide)
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects).toHaveLength(0)
+        expect((res.objects[0] as ImageObject).filters).toEqual({ blur: 10, brightness: 20 })
+    })
+
+    it('adds image to slide with objects', () => {
+        const oldSlide = createTestSlideWithObject()
+        const res = createTestImage(oldSlide)
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects).toHaveLength(1)
+        expect(res.objects).toHaveLength(2)
+        expect(res.objects[0]).not.toBe(res.objects[1])
+    })
+
+    it('adds figure to empty slide', () => {
+        const oldSlide = createTestSlide()
+        const res = createTestFigure(oldSlide)
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects).toHaveLength(0)
+        expect((res.objects[0] as FigureObject).figureStyle.fillColor).toBe('red')
+    })
+
+    it('adds figure to slide with objects', () => {
+        const oldSlide = createTestSlideWithObject()
+        const res = createTestFigure(oldSlide)
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects).toHaveLength(1)
+        expect(res.objects).toHaveLength(2)
+        expect(res.objects[0]).not.toBe(res.objects[1])
+    })
+
+    it('removes object from slide with one object', () => {
+        const oldSlide = createTestSlideWithObject()
+        const res = removeObjects(oldSlide, {objectIds: ['1-text']})
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects).toHaveLength(1)
+        expect(res.objects).toHaveLength(0)
+    })
+
+    it('removes object from slide with few objects', () => {
+        const oldSlide = createTestSlideWithFewObjects('1-slide', ['1-text', '2-text'])
+        const res = removeObjects(oldSlide, {objectIds: ['1-text']})
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects).toHaveLength(2)
+        expect(res.objects).toHaveLength(1)
+        expect(res.objects[0].id).toBe('2-text')
+    })
+
+    it('removes object from empty slide', () => {
+        const oldSlide = createTestSlide()
+        const res = removeObjects(oldSlide, {objectIds: ['1-slide']})
+        
+        expect(res).not.toBe(oldSlide)
+        expect(res.objects).toHaveLength(0)
+    })
+
+    it('removes few objects from slide', () => {
+        const oldSlide = createTestSlideWithFewObjects('1-slide', ['1-text', '2-text', '3-text'])
+        const res = removeObjects(oldSlide, {objectIds: ['1-text', '3-text']})
+
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects).toHaveLength(3)
+        expect(res.objects).toHaveLength(1)
+        expect(res.objects[0].id).toBe('2-text')
+    })
+
+it('moves object from slide with one object', () => {
+        const oldSlide = createTestSlideWithObject()
+        const res = moveObjects(oldSlide, {
+            updates: [{ objectId: '1-text', position: { x: 55, y: 56 } }]
+        })
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects[0].position).toEqual(defaultPosition)
+        expect(res.objects[0].position).toEqual({ x: 55, y: 56 })
+    })
+
+    it('moves object from slide with few object', () => {
+        const oldSlide = createTestSlideWithFewObjects('1-slide', ['1-text', '2-text'])
+        const res = moveObjects(oldSlide, {
+            updates: [{ objectId: '2-text', position: { x: 99, y: 57 } }]
+        })
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects[1].position).toEqual(defaultPosition)
+        expect(res.objects[0].position).toEqual(defaultPosition)
+        expect(res.objects[1].position).toEqual({ x: 99, y: 57 })
+    })
+
+    it('moves object from empty slide', () => {
+        const oldSlide = createTestSlide()
+        const res = moveObjects(oldSlide, {
+            updates: [{ objectId: '1-text', position: { x: 20, y: 30 } }]
+        })
+        
+        expect(res).not.toBe(oldSlide)
+        expect(res.objects).toHaveLength(0)
+    })
+
+    it('resizes object from slide with one object', () => {
+        const oldSlide = createTestSlideWithObject()
+        const res = resizeObjects(oldSlide, {
+            updates: [{objectId: '1-text', size: { width: 11, height: 12 }}]
+        })
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects[0].size).toEqual(defaultSize)
+        expect(res.objects[0].size).toEqual({ width: 11, height: 12 })
+    })
+
+    it('resizes slide from slide with few object', () => {
+        const oldSlide = createTestSlideWithFewObjects('1-slide', ['1-text', '2-text'])
+        const res = resizeObjects(oldSlide, {
+            updates: [{objectId: '1-text', size: { width: 12, height: 52 }}]
+        })
+        
+        expect(res).not.toBe(oldSlide)
+        expect(oldSlide.objects[0].size).toEqual(defaultSize)
+        expect(res.objects[0].size).toEqual({ width: 12, height: 52 })
+        expect(res.objects[1].size).toEqual(defaultSize)
+    })
+
+    it('resizes object from empty slide', () => {
+        const oldSlide = createTestSlide()
+        const res = resizeObjects(oldSlide, {
+            updates: [{objectId: '1-text', size: { width: 12, height: 52 }}]
+        })
+        
+        expect(res).not.toBe(oldSlide)
+        expect(res.objects).toHaveLength(0)
+    })
+
+    it('resizes object with size less then zero', () => {
+        const oldSlide = createTestSlideWithObject()
+        const res = resizeObjects(oldSlide, {
+            updates: [{objectId: '1-text', size: { width: -11, height: 12 }}]
+        })
+        
+        expect(oldSlide.objects[0].size).toEqual(defaultSize)
+        expect(res.objects[0].size).toEqual(defaultSize)
+    })
+
+    it('updates text object style', () => {
+        const oldSlide = createTestSlideWithObject()
+        const newStyle: TextStyle = { 
+            fontFamily: 'Times New Roman', 
+            fontSize: 25, fontColor: 'yellow',
+            fontStyle: ['bold'] 
+        }
+        
+        const res = updateTextObjectStyle(oldSlide, {objectId: '1-text', newTextStyle: newStyle})
+        
+        expect(res).not.toBe(oldSlide)
+        expect((oldSlide.objects[0] as TextObject).spans[0].style).toEqual(defaultTextStyle)
+        expect((res.objects[0] as TextObject).spans[0].style).toEqual(newStyle)
+    })
+
+    it('updates image object style', () => {
+        const baseSlide = createTestImage(createTestSlideWithObject())
+        const res = updateImageObjectStyle(baseSlide, {objectId: '1-image',  newFilter: { blur: 1, brightness: 69 }})
+        
+        expect(res).not.toBe(baseSlide)
+        expect((baseSlide.objects[1] as ImageObject).filters).toEqual({ blur: 10, brightness: 20 })
+        expect((res.objects[1] as ImageObject).filters).toEqual({ blur: 1, brightness: 69 })
+    })
+
+    it('updates figure object style', () => {
+        const baseSlide = createTestFigure(createTestSlideWithObject())
+        const res = updateFigureObjectStyle(baseSlide, {objectId: '1-figure', newFigureStyle: {
+            shape: 'circle', fillColor: 'yellow', strokeColor: 'red', strokeWidth: 3
+        }})
+        
+        expect(res).not.toBe(baseSlide)
+        expect((baseSlide.objects[1] as FigureObject).figureStyle.fillColor).toBe('red')
+        expect((res.objects[1] as FigureObject).figureStyle.fillColor).toBe('yellow')
+    })
+})
+
+src/__tests__/presentation.test.ts
+import { describe, it, expect } from 'vitest'
+import { updatePresentationName,
+         createPresentation,
+         savePresentation,
+         loadPresentation,
+         addSlide,
+         removeSlides,
+         generateId,
+         moveSlide,
+         duplicateSlide
+        } from '../model/functions/presentation.js'
+import type { Presentation } from '../model/types/presentation.js'
+
+function createTestPresentation(name: string, slides: string[]): Presentation {
+    const presentation = createPresentation(generateId(), name)
+
+    return slides.reduce((presentation, slide) => {
+        return addSlide(presentation, {id: slide, slideName: slide})
+    }, presentation)
+}
+
+describe('presentation actions', () => {
+    it('updates presenation name', () => {
+        const presentation = createPresentation('presentation-id', 'my presentation')
+        const renamed = updatePresentationName(presentation, 'new presentation')
+        
+        expect(renamed.name).toEqual('new presentation')
+        expect(presentation.name).toEqual('my presentation')
+        expect(renamed).not.toBe(presentation)
+    })
+
+    it('creates presentation', () => {
+        const presentation = createPresentation('presentation', 'new presentation')
+        expect(presentation).toEqual({ id: 'presentation', name: 'new presentation', slides: [] })
+    })
+
+    it('successfully restores presentation via save and load cycle', () => {
+        const oldPresentation = createPresentation('id', 'old presentation')
+        const jsonPresentation = savePresentation(oldPresentation)
+        const restoredPresentation = loadPresentation(jsonPresentation)
+        
+        expect(restoredPresentation).toEqual(oldPresentation)
+        expect(restoredPresentation).not.toBe(oldPresentation)
+    })
+
+    it('adds slide to empty presentation', () => {
+        const presentation = createPresentation('id', 'old presentation')
+        const newPresentation = addSlide(presentation, {id: '1-slide', slideName: '1 slide'})
+        
+        expect(newPresentation.slides).toHaveLength(1)
+        expect(newPresentation.slides[0]).toMatchObject({ id: '1-slide', name: '1 slide' })
+        expect(presentation.slides).toHaveLength(0)
+        expect(newPresentation).not.toBe(presentation)
+    })
+
+    it('adds slide to presentation with slides', () => {
+        const presentation = createPresentation('id', 'old presentation')
+        const presentationWithOneSlide = addSlide(presentation, {id: '1-slide', slideName: '1 slide'})
+        const presentationWithTwoSlides = addSlide(presentationWithOneSlide, {id: '2-slide', slideName: '2 slide'})
+        
+        expect(presentationWithOneSlide.slides).toHaveLength(1)
+        expect(presentationWithTwoSlides.slides).toHaveLength(2)
+        expect(presentationWithTwoSlides.slides[0]).toMatchObject({ id: '1-slide', name: '1 slide' })
+        expect(presentationWithTwoSlides.slides[1]).toMatchObject({ id: '2-slide', name: '2 slide' })
+        expect(presentationWithOneSlide).not.toBe(presentation)
+        expect(presentationWithTwoSlides).not.toBe(presentationWithOneSlide)
+    })
+    it('inserts slide at specific index', () => {
+        const presentation = createTestPresentation('test', ['s-1', 's-2'])
+        const res = addSlide(presentation, {id: 's-new', slideName: 'New Slide', insertIndex: 1})
+        expect(res.slides.map(s => s.id)).toEqual(['s-1', 's-new', 's-2'])
+        expect(res).not.toBe(presentation)
+    })    
+
+    it('removes one presentation slide', () => {
+        const oldPresentation = createPresentation('id', 'old presentation')
+        const presentationWithSlide = addSlide(oldPresentation, {id: '1-slide', slideName: '1 slide'})
+        const presentationRemoved = removeSlides(presentationWithSlide, ['1-slide'])
+        
+        expect(presentationRemoved.slides).toHaveLength(0)
+        expect(presentationRemoved).not.toBe(presentationWithSlide)
+    })
+
+    it('removes all presentations slides', () => {
+        const oldPresentation = createTestPresentation('old presenation', ['1-slide', '2-slide'])
+        const presentationWithoutSlides = removeSlides(oldPresentation, ['1-slide', '2-slide'])
+        
+        expect(presentationWithoutSlides.slides).toHaveLength(0)
+        expect(presentationWithoutSlides).not.toBe(oldPresentation)
+    })
+
+    it('removes slide from empty presentation', () => {
+        const oldPresentation = createPresentation('id', 'old presentation')
+        const presentationWithRemovedSlide = removeSlides(oldPresentation, ['1-slide'])
+        
+        expect(presentationWithRemovedSlide.slides).toHaveLength(0)
+        expect(presentationWithRemovedSlide).not.toBe(oldPresentation)
+    })
+
+    it('moves presentation slide to begin', () => {
+        const presentation = createTestPresentation('old presentation', ['1-slide', '2-slide', '3-slide'])
+        const movedPresentation = moveSlide(presentation, '3-slide', 0)
+        
+        expect(movedPresentation.slides).toHaveLength(3)
+        expect(movedPresentation.slides.map(s => s.id)).toEqual(['3-slide', '1-slide', '2-slide'])
+        expect(movedPresentation).not.toBe(presentation)
+    })
+
+    it('moves presentation slide to end', () => {
+        const presentation = createTestPresentation('old presentation', ['1-slide', '2-slide', '3-slide'])
+        const movedPresentation = moveSlide(presentation, '1-slide', 2)
+        
+        expect(movedPresentation.slides).toHaveLength(3)
+        expect(movedPresentation.slides.map(s => s.id)).toEqual(['2-slide', '3-slide', '1-slide'])
+        expect(movedPresentation).not.toBe(presentation)
+    })
+
+    it('moves presentation slide to middle', () => {
+        const presentation = createTestPresentation('old presentation', ['1-slide', '2-slide', '3-slide'])
+        const movedPresentation = moveSlide(presentation, '1-slide', 1)
+        
+        expect(movedPresentation.slides).toHaveLength(3)
+        expect(movedPresentation.slides.map(s => s.id)).toEqual(['2-slide', '1-slide', '3-slide'])
+        expect(movedPresentation).not.toBe(presentation)
+    })
+
+    it('moves presentation slide to the same position', () => {
+        const presentation = createTestPresentation('old presentation', ['1-slide', '2-slide', '3-slide'])
+        const movedPresentation = moveSlide(presentation, '3-slide', 2)
+        
+        expect(movedPresentation.slides).toHaveLength(3)
+        expect(movedPresentation.slides.map(s => s.id)).toEqual(['1-slide', '2-slide', '3-slide'])
+        expect(movedPresentation).not.toBe(presentation)
+    })
+
+    it('moves presentation slide to the wrong position', () => {
+        const presentation = createTestPresentation('old presentation', ['1-slide', '2-slide', '3-slide'])
+        const movedPresentation = moveSlide(presentation, '3-slide', 10)
+        
+        expect(movedPresentation.slides).toHaveLength(3)
+        expect(movedPresentation.slides.map(s => s.id)).toEqual(['1-slide', '2-slide', '3-slide'])
+        expect(movedPresentation).not.toBe(presentation)
+    })
+
+    it('duplicates slide', () => {
+        const presentation = createTestPresentation('old presentation', ['1-slide', '2-slide'])
+        const duplicated = duplicateSlide(presentation, '1-slide', '1-slide-copy')
+        
+        expect(duplicated.slides).toHaveLength(3)
+        expect(duplicated.slides.map(s => s.id)).toEqual(['1-slide', '1-slide-copy', '2-slide'])
+        expect(duplicated.slides[0]).not.toBe(duplicated.slides[1])
+        expect(duplicated.slides[0].name).toEqual(duplicated.slides[1].name)
+        expect(duplicated).not.toBe(presentation)
+    })
+
+    it('duplicates non-existing slide', () => {
+        const presentation = createTestPresentation('old presentation', ['1-slide'])
+        const duplicated = duplicateSlide(presentation, '2-slide', '2-slide-copy')
+        
+        expect(duplicated).toEqual(presentation)
+    })
+
+    it('duplicate slide in empty presentation', () => {
+        const presentation = createPresentation('id', 'old presentation')
+        const duplicated = duplicateSlide(presentation, '1-slide', '1-slide-copy')
+        
+        expect(duplicated).toEqual(presentation)
+    })
+})
+
+src/__tests__/slide.test.ts
+import { describe, it, expect } from 'vitest'
+import { Slide } from '../model/types/slide.js'
+import {
+    setSlideBackgroundColor,
+    setSlideBackgroundGradient, 
+    setSlideBackgroundImage,
+    clearSlideBackground
+} from '../model/functions/slide.js'
+
+function createTestSlide(slideName: string): Slide {
+    return {
+        id: slideName,
+        name: slideName,
+        background: {type: 'color', color: 'white'},
+        objects: []
+    }
+}
+
+describe('slide actions', () => {
+    it('sets background color', () => {
+        const oldSlide = createTestSlide('1-slide')
+
+        const coloredSlide = setSlideBackgroundColor(oldSlide, 'red')
+
+        expect(coloredSlide).toEqual({
+            id: '1-slide',
+            name: '1-slide',
+            background: {type: 'color', color: 'red'},
+            objects: []
+        })
+
+        expect(oldSlide.background).toEqual({
+            "color": "white",
+            "type": "color",
+        })
+
+        expect(coloredSlide).not.toBe(oldSlide)
+    })
+
+    it('sets background image', () => {
+        const oldSlide = createTestSlide('1-slide')
+
+        const slideWithImage = setSlideBackgroundImage(oldSlide, 'images/image.png')
+
+        expect(slideWithImage).toEqual({
+            id: '1-slide',
+            name: '1-slide',
+            background: {type: 'image', src: 'images/image.png'},
+            objects: []
+        })
+
+        expect(oldSlide.background).toEqual({
+            "color": "white",
+            "type": "color",
+        })
+
+        expect(slideWithImage).not.toBe(oldSlide)
+    })
+
+    it('sets background gradient', () => {
+        const oldSlide = createTestSlide('1-slide')
+
+        const slideWithGradient = setSlideBackgroundGradient(oldSlide, { colors: ['red', 'blue', 'green'], angle: 120 })
+
+        expect(slideWithGradient).toEqual({
+            id: '1-slide',
+            name: '1-slide',
+            background: {type: 'gradient', colors: ['red', 'blue', 'green'], angle: 120, gradientType: 'linear'},
+            objects: []
+        })
+        expect(oldSlide.background).toEqual({
+            "color": "white",
+            "type": "color",
+        })
+        expect(slideWithGradient).not.toBe(oldSlide)
+    })
+
+    it('clears background', () => {
+        const oldSlide = createTestSlide('1-slide')
+
+        const slideWithImage = setSlideBackgroundImage(oldSlide, 'images/image.png')
+
+        const slideWithClearedBackground = clearSlideBackground(slideWithImage)
+
+        expect(slideWithClearedBackground).toEqual({
+            id: '1-slide',
+            name: '1-slide',
+            background: {type: 'none'},
+            objects: []
+        })
+        expect(oldSlide.background).toEqual({
+            type: "color",
+            color: "white",
+        })
+        expect(slideWithImage.background).toEqual({
+            type: 'image',
+            src: 'images/image.png'
+        })
+
+        expect(slideWithClearedBackground).not.toBe(slideWithImage)
+    })
+})
+
+src/__tests__/store.test.ts
+import { beforeEach, describe, expect, it } from 'vitest'
+import { store } from '../store/index.js'
+import { createTestPresentation } from '../data.js'
+import { generateId } from '../model/functions/presentation.js'
+import { clearHistory } from '../store/slices/historySlice.js'
+import {
+    addFigureObject,
+    addSlide,
+    clearSelection,
+    duplicateSlide,
+    moveSlide,
+    removeSlides,
+    setActiveSlide,
+    setPreviewMode,
+    setPresentation,
+    setSelectedObjects,
+    setSlideBackgroundColor,
+    toggleSelectObject,
+    updateTextContent,
+} from '../store/slices/presentationSlice.js'
+import type { TextObject } from '../model/types/objects.js'
+import { getCanRedo, getCanUndo } from '../store/slices/selectors.js'
+import { redo, undo } from '../store/thunks/history.js'
+
+function getState() {
+    return store.getState()
+}
+
+function getPresentation() {
+    const presentation = getState().presentation.presentation
+    if (!presentation) throw new Error('Presentation is not initialized')
+    return presentation
+}
+
+describe('redux store', () => {
+    beforeEach(() => {
+        store.dispatch(clearHistory())
+        store.dispatch(setPresentation(createTestPresentation()))
+    })
+
+    it('initializes presentation, active slide and empty history', () => {
+        const presentation = getPresentation()
+        const state = getState()
+
+        expect(presentation.slides).toHaveLength(3)
+        expect(state.presentation.activeSlideId).toBe(presentation.slides[0].id)
+        expect(state.presentation.selectedObjectIds).toEqual([])
+        expect(state.history.past).toHaveLength(0)
+        expect(state.history.future).toHaveLength(0)
+    })
+
+    it('does not record ui-only actions in history', () => {
+        const presentation = getPresentation()
+        const secondSlideId = presentation.slides[1].id
+        const objectId = presentation.slides[0].objects[0].id
+
+        store.dispatch(setActiveSlide(secondSlideId))
+        store.dispatch(setSelectedObjects([objectId]))
+        store.dispatch(setPreviewMode(true))
+
+        expect(getState().history.past).toHaveLength(0)
+        expect(getState().history.future).toHaveLength(0)
+    })
+
+    it('clears history when a new presentation is loaded', () => {
+        store.dispatch(addSlide({ id: generateId(), slideName: 'Временный слайд' }))
+
+        expect(getState().history.past).toHaveLength(1)
+
+        store.dispatch(setPresentation(createTestPresentation()))
+
+        expect(getState().history.past).toHaveLength(0)
+        expect(getState().history.future).toHaveLength(0)
+    })
+
+    it('adds slide, records history and supports undo/redo', () => {
+        const initialCount = getPresentation().slides.length
+
+        store.dispatch(addSlide({ id: generateId(), slideName: 'Новый слайд' }))
+
+        expect(getPresentation().slides).toHaveLength(initialCount + 1)
+        expect(getState().history.past).toHaveLength(1)
+        expect(getCanUndo(getState())).toBe(true)
+        expect(getCanRedo(getState())).toBe(false)
+
+        store.dispatch(undo())
+
+        expect(getPresentation().slides).toHaveLength(initialCount)
+        expect(getState().history.past).toHaveLength(0)
+        expect(getState().history.future).toHaveLength(1)
+        expect(getCanRedo(getState())).toBe(true)
+
+        store.dispatch(redo())
+
+        expect(getPresentation().slides).toHaveLength(initialCount + 1)
+        expect(getState().history.past).toHaveLength(1)
+        expect(getState().history.future).toHaveLength(0)
+    })
+
+    it('clears redo stack after a new edit', () => {
+        const initialCount = getPresentation().slides.length
+
+        store.dispatch(addSlide({ id: generateId(), slideName: 'Слайд 1' }))
+        store.dispatch(undo())
+        expect(getState().history.future).toHaveLength(1)
+
+        store.dispatch(addSlide({ id: generateId(), slideName: 'Слайд 2' }))
+
+        expect(getState().history.future).toHaveLength(0)
+        expect(getPresentation().slides).toHaveLength(initialCount + 1)
+    })
+
+    it('moves and duplicates slides through redux actions', () => {
+        const presentation = getPresentation()
+        const firstSlideId = presentation.slides[0].id
+        const secondSlideId = presentation.slides[1].id
+
+        store.dispatch(moveSlide({ slideId: firstSlideId, newIndex: 1 }))
+        expect(getPresentation().slides[1].id).toBe(firstSlideId)
+
+        const duplicateId = generateId()
+        store.dispatch(duplicateSlide({ slideId: secondSlideId, newSlideId: duplicateId }))
+        expect(getPresentation().slides.some(slide => slide.id === duplicateId)).toBe(true)
+    })
+
+    it('removes active slide and switches to the next one', () => {
+        const presentation = getPresentation()
+        const firstSlide = presentation.slides[0]
+        const secondSlide = presentation.slides[1]
+
+        store.dispatch(setActiveSlide(firstSlide.id))
+        store.dispatch(removeSlides({ slideIds: [firstSlide.id] }))
+
+        expect(getPresentation().slides.some(slide => slide.id === firstSlide.id)).toBe(false)
+        expect(getState().presentation.activeSlideId).toBe(secondSlide.id)
+    })
+
+    it('modifies objects and slide background', () => {
+        const presentation = getPresentation()
+        const slide = presentation.slides[0]
+        const textObject = slide.objects.find(obj => obj.type === 'text') as TextObject
+
+        store.dispatch(updateTextContent({
+            slideId: slide.id,
+            objectId: textObject.id,
+            newText: 'Новый текст',
+        }))
+
+        const updatedTextObject = getPresentation().slides[0].objects
+            .find(obj => obj.id === textObject.id) as TextObject
+
+        expect(updatedTextObject.spans.map(span => span.text).join('')).toBe('Новый текст')
+
+        store.dispatch(setSlideBackgroundColor({
+            slideId: slide.id,
+            color: '#123456',
+        }))
+
+        expect(getPresentation().slides[0].background).toEqual({
+            type: 'color',
+            color: '#123456',
+        })
+
+        store.dispatch(addFigureObject({
+            slideId: slide.id,
+            args: {
+                id: generateId(),
+                position: { x: 0, y: 0 },
+                size: { width: 10, height: 10 },
+                figureStyle: {
+                    shape: 'rectangle',
+                    fillColor: '#ffffff',
+                    strokeColor: '#000000',
+                    strokeWidth: 1,
+                },
+            },
+        }))
+
+        expect(getPresentation().slides[0].objects).toHaveLength(slide.objects.length + 1)
+    })
+
+    it('manages active slide, selection and preview mode', () => {
+        const presentation = getPresentation()
+        const firstSlideId = presentation.slides[0].id
+        const secondSlideId = presentation.slides[1].id
+        const objectId = presentation.slides[0].objects[0].id
+
+        store.dispatch(setActiveSlide(secondSlideId))
+        expect(getState().presentation.activeSlideId).toBe(secondSlideId)
+
+        store.dispatch(setSelectedObjects([objectId]))
+        expect(getState().presentation.selectedObjectIds).toEqual([objectId])
+
+        store.dispatch(toggleSelectObject('another-object'))
+        expect(getState().presentation.selectedObjectIds).toEqual([objectId, 'another-object'])
+
+        store.dispatch(toggleSelectObject(objectId))
+        expect(getState().presentation.selectedObjectIds).toEqual(['another-object'])
+
+        store.dispatch(clearSelection())
+        expect(getState().presentation.selectedObjectIds).toEqual([])
+
+        store.dispatch(setPreviewMode(true))
+        expect(getState().presentation.isPreviewMode).toBe(true)
+
+        store.dispatch(setActiveSlide(firstSlideId))
+        expect(getState().presentation.activeSlideId).toBe(firstSlideId)
+    })
+})
+
+
