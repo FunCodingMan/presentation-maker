@@ -2,15 +2,20 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { LoginSchema } from '../../schemas/auth.js'
 import { login } from '../../services/auth.js'
+import { useAppDispatch } from '../../store/hooks.js'
+import { setToast } from '../../store/slices/uiSlice.js'
 import styles from './AuthPage.module.css'
 
 function LoginPage() {
     const navigate = useNavigate()
+    const dispatch = useAppDispatch()
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
     const [serverError, setServerError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(false)
+
+    
 
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault()
@@ -33,6 +38,7 @@ function LoginPage() {
         setIsLoading(true)
         try {
             await login(parsed.data.email, parsed.data.password)
+            dispatch(setToast({ message: 'Добро пожаловать!', type: 'success' }))
             navigate('/', { replace: true })
         } catch (err) {
             setServerError(err instanceof Error ? err.message : 'Неверный email или пароль')

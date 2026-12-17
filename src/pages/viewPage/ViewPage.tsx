@@ -4,6 +4,7 @@ import { getPresentation } from '../../services/presentation.js'
 import type { Presentation } from '../../schemas/presentation.js'
 import { PreviewOverlay } from '../../components/previewOverlay/PreviewOverlay.js'
 import { Button } from '../../components/common/button/Button.js'
+import { Spinner } from '../../components/common/spinner/Spinner.js'
 
 function ViewPage() {
     const { id } = useParams<{ id: string }>()
@@ -12,10 +13,14 @@ function ViewPage() {
     const [currentSlideIndex, setCurrentSlideIndex] = useState(0)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const [reloadAttempt, setReloadAttempt] = useState(0)
 
     useEffect(() => {
         if (!id) return
         let cancelled = false
+
+        setLoading(true)
+        setError(null)
 
         getPresentation(id)
             .then((data) => {
@@ -25,9 +30,9 @@ function ViewPage() {
                     setLoading(false)
                 }
             })
-            .catch(() => {
+            .catch((err) => {
                 if (!cancelled) {
-                    setError('Презентация не найдена')
+                    setError(err instanceof Error ? err.message : 'Презентация не найдена')
                     setLoading(false)
                 }
             })
@@ -35,7 +40,7 @@ function ViewPage() {
         return () => {
             cancelled = true
         }
-    }, [id])
+    }, [id, reloadAttempt])
 
     const handleNext = useCallback(() => {
         if (!presentation) return
@@ -54,21 +59,24 @@ function ViewPage() {
     }, [navigate])
 
     if (loading) {
-        return <div style={{ padding: 24 }}>Загрузка...</div>
+        return <Spinner label="Загрузка презентации..." />
     }
 
     if (error || !presentation) {
         return (
-            <div style={{ padding: 24 }}>
-                <p>{error || 'Презентация не найдена'}</p>
-                <Button text="К списку презентаций" onClick={() => navigate('/')} />
+            <div style={{ padding: 32, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
+                <p style={{ color: '#c62828', margin: 0 }}>{error || 'Презентация не найдена'}</p>
+                <div style={{ display: 'flex', gap: 10 }}>
+                    <Button text="Повторить" onClick={() => setReloadAttempt((n) => n + 1)} />
+                    <Button text="К списку презентаций" onClick={() => navigate('/')} />
+                </div>
             </div>
         )
     }
 
     if (presentation.slides.length === 0) {
         return (
-            <div style={{ padding: 24 }}>
+            <div style={{ padding: 32, textAlign: 'center' }}>
                 <p>В презентации нет слайдов</p>
                 <Button text="К списку презентаций" onClick={() => navigate('/')} />
             </div>

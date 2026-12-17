@@ -13,6 +13,7 @@ import {
     setPresentationId,
     setPreviewMode,
 } from '../../store/slices/presentationSlice.js'
+import { setToast } from '../../store/slices/uiSlice.js'
 import { generateId } from '../../model/functions/presentation.js'
 import { getPresentation as fetchPresentationFromApi } from '../../services/presentation.js'
 import { logout } from '../../services/auth.js'
@@ -21,6 +22,8 @@ import { Toolbar } from '../../components/toolbar/Toolbar.js'
 import { SlideList } from '../../components/slideList/SlideList.js'
 import { Workspace } from '../../components/workspace/Workspace.js'
 import { PreviewOverlay } from '../../components/previewOverlay/PreviewOverlay.js'
+import { Spinner } from '../../components/common/spinner/Spinner.js'
+import { Button } from '../../components/common/button/Button.js'
 import { useHistoryUI } from '../../components/app/customHooks/useHistoryUI.js'
 import { useHistoryShortcuts } from '../../components/app/customHooks/useHistoryShortcuts.js'
 import styles from '../../components/app/App.module.css'
@@ -34,6 +37,8 @@ function EditorPage() {
     const activeSlideId = useAppSelector(getActiveSlideId)
     const isPreviewMode = useAppSelector(getIsPreviewMode)
     const [loading, setLoading] = useState(true)
+    const [loadError, setLoadError] = useState<string | null>(null)
+    const [reloadAttempt, setReloadAttempt] = useState(0)
     const justCreatedIdRef = useRef<string | null>(null)
 
     const { canUndo, canRedo, onUndo, onRedo } = useHistoryUI()
@@ -48,6 +53,8 @@ function EditorPage() {
         let cancelled = false
 
         const loadPresentation = async () => {
+            setLoadError(null)
+
             if (!id) {
                 dispatch(setPresentation({
                     id: '',
@@ -72,9 +79,12 @@ function EditorPage() {
                     dispatch(setPresentation(loaded))
                     setLoading(false)
                 }
-            } catch {
+            } catch (err) {
                 if (!cancelled) {
-                    navigate('/', { replace: true })
+                    const message = err instanceof Error ? err.message : 'Не удалось загрузить презентацию'
+                    setLoadError(message)
+                    setLoading(false)
+                    dispatch(setToast({ message, type: 'error' }))
                 }
             }
         }
@@ -84,7 +94,7 @@ function EditorPage() {
         return () => {
             cancelled = true
         }
-    }, [id, dispatch, navigate])
+    }, [id, reloadAttempt, dispatch])
 
     const handleCreated = useCallback(
         (newId: string) => {
@@ -95,10 +105,18 @@ function EditorPage() {
         [dispatch, navigate],
     )
 
-    const { status: saveStatus, isDirty, triggerSave } = useAutoSave({
+    const handleSaveError = useCallback(
+        (message: string) => {
+            dispatch(setToast({ message: `Ошибка сохранения: ${message}`, type: 'error' }))
+        },
+        [dispatch],
+    )
+
+    const { status: saveStatus, isDirty, error: saveError, triggerSave } = useAutoSave({
         presentation,
-        enabled: !loading,
+        enabled: !loading && !loadError,
         onCreated: handleCreated,
+        onError: handleSaveError,
     })
 
     useEffect(() => {
@@ -121,11 +139,24 @@ function EditorPage() {
 
     const handleLogout = () => {
         logout()
+        dispatch(setToast({ message: 'Вы вышли из аккаунта', type: 'info' }))
         navigate('/login', { replace: true })
     }
 
-    if (loading || !presentation) {
-        return <div style={{ padding: 24 }}>Загрузка...</div>
+    if (loading) {
+        return <Spinner label="Загрузка презентации..." />
+    }
+
+    if (loadError || !presentation) {
+        return (
+            <div style={{ padding: 32, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
+                <p style={{ color: '#c62828', margin: 0 }}>{loadError || 'Презентация не найдена'}</p>
+                <div style={{ display: 'flex', gap: 10 }}>
+                    <Button text="Повторить" onClick={() => setReloadAttempt((n) => n + 1)} />
+                    <Button text="К списку презентаций" onClick={() => navigate('/')} />
+                </div>
+            </div>
+        )
     }
 
     if (isPreviewMode) {
@@ -154,6 +185,24 @@ function EditorPage() {
                 onBack={() => navigate('/')}
                 onLogout={handleLogout}
             />
+
+            {saveStatus === 'error' && (
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 12,
+                        padding: '8px 16px',
+                        backgroundColor: '#ffebee',
+                        color: '#b71c1c',
+                        fontSize: 14,
+                    }}
+                >
+                    <span>Не удалось сохранить изменения{saveError ? `: ${saveError}` : ''}</span>
+                    <Button text="Повторить сохранение" onClick={triggerSave} />
+                </div>
+            )}
 
             <div className={styles.mainArea}>
                 <SlideList slides={presentation.slides} activeSlideId={activeSlideId} />

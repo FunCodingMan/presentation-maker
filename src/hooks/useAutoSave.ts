@@ -8,13 +8,15 @@ type UseAutoSaveOptions = {
     presentation: Presentation | null
     enabled: boolean
     onCreated?: (newId: string) => void
+    onError?: (message: string) => void
 }
 
 const AUTOSAVE_DELAY_MS = 2000
 
-function useAutoSave({ presentation, enabled, onCreated }: UseAutoSaveOptions) {
+function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveOptions) {
     const [status, setStatus] = useState<SaveStatus>('idle')
     const [isDirty, setIsDirty] = useState(false)
+    const [error, setError] = useState<string | null>(null)
 
     const timerRef = useRef<number | null>(null)
     const lastSavedRef = useRef<string>('')
@@ -24,6 +26,7 @@ function useAutoSave({ presentation, enabled, onCreated }: UseAutoSaveOptions) {
     const performSave = useCallback(
         async (target: Presentation) => {
             setStatus('saving')
+            setError(null)
             try {
                 const saved = await savePresentation(target)
 
@@ -37,11 +40,14 @@ function useAutoSave({ presentation, enabled, onCreated }: UseAutoSaveOptions) {
 
                 setIsDirty(false)
                 setStatus('saved')
-            } catch {
+            } catch (err) {
+                const message = err instanceof Error ? err.message : 'Ошибка сохранения'
+                setError(message)
                 setStatus('error')
+                onError?.(message)
             }
         },
-        [onCreated],
+        [onCreated, onError],
     )
 
     useEffect(() => {
@@ -90,7 +96,7 @@ function useAutoSave({ presentation, enabled, onCreated }: UseAutoSaveOptions) {
         void performSave(presentation)
     }, [presentation, performSave])
 
-    return { status, isDirty, triggerSave }
+    return { status, isDirty, error, triggerSave }
 }
 
 export { useAutoSave }

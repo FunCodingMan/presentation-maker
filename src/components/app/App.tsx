@@ -5,6 +5,7 @@ import { PresentationsPage } from '../../pages/presentationsPage/PresentationsPa
 import { EditorPage } from '../../pages/editor/EditorPage.js'
 import { ViewPage } from '../../pages/viewPage/ViewPage.js'
 import { ProtectedRoute } from '../protectedRoute/ProtectedRoute.js'
+import { ToastContainer } from '../toast/Toast.js'
 
 function App() {
     return (
@@ -38,6 +39,7 @@ function App() {
                 />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            <ToastContainer />
         </BrowserRouter>
     )
 }

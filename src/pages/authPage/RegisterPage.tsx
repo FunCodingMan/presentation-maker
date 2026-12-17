@@ -2,10 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RegisterSchema } from '../../schemas/auth.js'
 import { register } from '../../services/auth.js'
+import { useAppDispatch } from '../../store/hooks.js'
+import { setToast } from '../../store/slices/uiSlice.js'
 import styles from './AuthPage.module.css'
 
 function RegisterPage() {
     const navigate = useNavigate()
+    const dispatch = useAppDispatch()
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [passwordConfirm, setPasswordConfirm] = useState('')
@@ -42,6 +45,7 @@ function RegisterPage() {
         setIsLoading(true)
         try {
             await register(parsed.data.email, parsed.data.password)
+            dispatch(setToast({ message: 'Аккаунт успешно создан', type: 'success' }))
             navigate('/editor', { replace: true })
         } catch (err) {
             setServerError(err instanceof Error ? err.message : 'Ошибка регистрации')

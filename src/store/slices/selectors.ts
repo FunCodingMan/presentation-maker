@@ -38,6 +38,8 @@ const getCanUndo = (state: RootState) => state.history.past.length > 0;
 
 const getCanRedo = (state: RootState) => state.history.future.length > 0;
 
+const getToast = (state: RootState) => state.ui.toast;
+
 export {
   getPresentation,
   getSlides,
@@ -48,4 +50,5 @@ export {
   getCanUndo,
   getCanRedo,
   getIsPreviewMode,
+  getToast
 };

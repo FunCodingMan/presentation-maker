@@ -24,7 +24,7 @@ const SAVE_STATUS_MESSAGES: Record<SaveStatus, string> = {
     idle: 'Не сохранено',
     saving: 'Сохранение...',
     saved: 'Сохранено',
-    error: 'Ошибка сохранения',
+    error: 'Ошибка (повторить)',
 }
 
 type ToolbarProps = {

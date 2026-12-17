@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
     createPresentation,
@@ -7,40 +7,42 @@ import {
 } from '../../services/presentation.js'
 import { logout } from '../../services/auth.js'
 import { generateId } from '../../model/functions/presentation.js'
+import { useAppDispatch } from '../../store/hooks.js'
+import { setToast } from '../../store/slices/uiSlice.js'
 import type { Presentation } from '../../schemas/presentation.js'
+import { Spinner } from '../../components/common/spinner/Spinner.js'
 import { Button } from '../../components/common/button/Button.js'
 import styles from './PresentationsPage.module.css'
 
 function PresentationsPage() {
+    const dispatch = useAppDispatch()
     const navigate = useNavigate()
     const [presentations, setPresentations] = useState<Presentation[]>([])
     const [loading, setLoading] = useState(true)
+    const [isCreating, setIsCreating] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
-        let cancelled = false
-
-        getPresentations()
-            .then((data) => {
-                if (!cancelled) {
-                    setPresentations(data)
-                    setLoading(false)
-                }
-            })
-            .catch((err) => {
-                if (!cancelled) {
-                    setError(err instanceof Error ? err.message : 'Ошибка загрузки')
-                    setLoading(false)
-                }
-            })
-
-        return () => {
-            cancelled = true
+    const loadPresentations = useCallback(async () => {
+        setLoading(true)
+        setError(null)
+        try {
+            const data = await getPresentations()
+            setPresentations(data)
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Ошибка загрузки списка'
+            setError(message)
+            dispatch(setToast({ message, type: 'error' }))
+        } finally {
+            setLoading(false)
         }
-    }, [])
+    }, [dispatch])
+
+    useEffect(() => {
+        void loadPresentations()
+    }, [loadPresentations])
 
     const handleCreate = async () => {
-        setError(null)
+        setIsCreating(true)
         try {
             const created = await createPresentation({
                 id: '',
@@ -54,24 +56,30 @@ function PresentationsPage() {
                     },
                 ],
             })
+            dispatch(setToast({ message: 'Презентация создана', type: 'success' }))
             navigate(`/editor/${created.id}`)
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Не удалось создать презентацию')
+            const message = err instanceof Error ? err.message : 'Не удалось создать презентацию'
+            dispatch(setToast({ message, type: 'error' }))
+        } finally {
+            setIsCreating(false)
         }
     }
 
     const handleDelete = async (id: string) => {
-        setError(null)
         try {
             await deletePresentation(id)
             setPresentations((prev) => prev.filter((p) => p.id !== id))
+            dispatch(setToast({ message: 'Презентация удалена', type: 'info' }))
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Не удалось удалить презентацию')
+            const message = err instanceof Error ? err.message : 'Не удалось удалить презентацию'
+            dispatch(setToast({ message, type: 'error' }))
         }
     }
 
     const handleLogout = () => {
         logout()
+        dispatch(setToast({ message: 'Вы вышли из аккаунта', type: 'info' }))
         navigate('/login', { replace: true })
     }
 
@@ -80,16 +88,25 @@ function PresentationsPage() {
             <div className={styles.header}>
                 <h1>Мои презентации</h1>
                 <div className={styles.headerActions}>
-                    <Button text="+ Создать новую" onClick={handleCreate} />
+                    <Button
+                        text={isCreating ? 'Создание...' : '+ Создать новую'}
+                        onClick={handleCreate}
+                        disabled={isCreating}
+                    />
                     <Button text="Выйти" onClick={handleLogout} />
                 </div>
             </div>
 
-            {error && <div className={styles.errorText}>{error}</div>}
+            {error && (
+                <div className={styles.errorText} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span>{error}</span>
+                    <Button text="Повторить" onClick={loadPresentations} />
+                </div>
+            )}
 
             {loading ? (
-                <div className={styles.stateText}>Загрузка...</div>
-            ) : presentations.length === 0 ? (
+                <Spinner label="Загрузка презентаций..." />
+            ) : presentations.length === 0 && !error ? (
                 <div className={styles.stateText}>
                     Презентаций пока нет. Нажмите «+ Создать новую».
                 </div>
