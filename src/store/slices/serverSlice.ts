@@ -124,6 +124,7 @@ const serverSlice = createSlice({
             state.saveError = null
             state.isDirty = false
         },
+        clearServerState: () => initialState,
     },
     extraReducers: (builder) => {
         builder
@@ -190,5 +191,5 @@ const serverSlice = createSlice({
     },
 })
 
-export const { markDirty, syncSavedState, resetEditorServerState } = serverSlice.actions
+export const { markDirty, syncSavedState, resetEditorServerState, clearServerState } = serverSlice.actions
 export default serverSlice.reducer

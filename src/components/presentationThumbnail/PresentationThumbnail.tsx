@@ -9,8 +9,8 @@ import type {
 } from '../../schemas/presentation.js'
 import styles from './PresentationThumbnail.module.css'
 
-const SLIDE_WIDTH = 960
-const SLIDE_HEIGHT = 540
+const SLIDE_WIDTH = 1000
+const SLIDE_HEIGHT = 562
 
 type PresentationThumbnailProps = {
     slide?: Slide

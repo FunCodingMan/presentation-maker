@@ -4,6 +4,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { FastifyInstance } from 'fastify'
 import { prepare } from '../db.js'
+import {
+    CreatePresentationBodySchema,
+    UpdatePresentationBodySchema,
+    formatZodError,
+} from '../schemas.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const UPLOADS_DIR = path.join(__dirname, '..', '..', 'uploads', 'presentations')
@@ -24,16 +29,6 @@ type PresentationRow = {
     revision: number
     created_at: string
     updated_at: string
-}
-
-type CreatePresentationBody = {
-    name?: string
-    data?: string
-}
-
-type UpdatePresentationBody = {
-    name?: string
-    data?: string
 }
 
 export default async function presentationRoutes(app: FastifyInstance): Promise<void> {
@@ -71,39 +66,34 @@ export default async function presentationRoutes(app: FastifyInstance): Promise<
         },
     )
 
-    app.post<{ Body: CreatePresentationBody }>(
-        '/',
-        { preHandler: [app.authenticate] },
-        async (request, reply) => {
-            const userId = request.user!.id
-            const name = request.body?.name?.trim()
-            const data = request.body?.data
+    app.post('/', { preHandler: [app.authenticate] }, async (request, reply) => {
+        const parsed = CreatePresentationBodySchema.safeParse(request.body)
+        if (!parsed.success) {
+            return reply.status(400).send({ error: formatZodError(parsed.error) })
+        }
 
-            if (!name || !data) {
-                return reply.status(400).send({ error: 'Поля name и data обязательны' })
-            }
+        const userId = request.user!.id
+        const { name, data } = parsed.data
+        const id = crypto.randomUUID()
+        const now = new Date().toISOString()
 
-            const id = crypto.randomUUID()
-            const now = new Date().toISOString()
+        prepare(
+            `INSERT INTO presentations (id, user_id, name, data, revision, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 1, ?, ?)`,
+        ).run(id, userId, name, data, now, now)
 
-            prepare(
-                `INSERT INTO presentations (id, user_id, name, data, revision, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, 1, ?, ?)`,
-            ).run(id, userId, name, data, now, now)
+        return reply.status(201).send({
+            id,
+            name,
+            data,
+            thumbnail: null,
+            revision: 1,
+            created_at: now,
+            updated_at: now,
+        })
+    })
 
-            return reply.status(201).send({
-                id,
-                name,
-                data,
-                thumbnail: null,
-                revision: 1,
-                created_at: now,
-                updated_at: now,
-            })
-        },
-    )
-
-    app.post('/upload', async (request, reply) => {
+    app.post('/upload', { preHandler: [app.authenticate] }, async (request, reply) => {
         const file = await request.file()
         if (!file) {
             return reply.code(400).send({ error: 'Файл не передан' })
@@ -138,17 +128,24 @@ export default async function presentationRoutes(app: FastifyInstance): Promise<
         })
     })
 
-    app.put<{ Params: { id: string }; Body: UpdatePresentationBody }>(
+    app.put<{ Params: { id: string } }>(
         '/:id',
         { preHandler: [app.authenticate] },
         async (request, reply) => {
+            const parsed = UpdatePresentationBodySchema.safeParse(request.body)
+            if (!parsed.success) {
+                return reply.status(400).send({ error: formatZodError(parsed.error) })
+            }
+
             const userId = request.user!.id
             const { id } = request.params
-            const { name, data } = request.body ?? {}
+            const { name, data } = parsed.data
 
             const existing = prepare(
                 'SELECT id, name, data, thumbnail, revision FROM presentations WHERE id = ? AND user_id = ?',
-            ).get(id, userId) as Pick<PresentationRow, 'id' | 'name' | 'data' | 'thumbnail' | 'revision'> | undefined
+            ).get(id, userId) as
+                | Pick<PresentationRow, 'id' | 'name' | 'data' | 'thumbnail' | 'revision'>
+                | undefined
 
             if (!existing) {
                 return reply.status(404).send({ error: 'Презентация не найдена' })
@@ -164,10 +161,6 @@ export default async function presentationRoutes(app: FastifyInstance): Promise<
             if (data !== undefined) {
                 updates.push('data = ?')
                 values.push(data)
-            }
-
-            if (updates.length === 0) {
-                return reply.status(400).send({ error: 'Нет полей для обновления' })
             }
 
             const now = new Date().toISOString()

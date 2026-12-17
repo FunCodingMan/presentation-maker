@@ -25,6 +25,8 @@ import { logout } from '../../../services/auth.js'
 import { useAutoSave } from '../../../hooks/useAutoSave.js'
 import { useHistoryUI } from '../../../components/app/customHooks/useHistoryUI.js'
 import { useHistoryShortcuts } from '../../../components/app/customHooks/useHistoryShortcuts.js'
+import { clearServerState } from '../../../store/slices/serverSlice.js'
+import { clearHistory } from '../../../store/slices/historySlice.js'
 
 function useEditorPage() {
     const { id } = useParams<{ id?: string }>()
@@ -100,7 +102,7 @@ function useEditorPage() {
 
     const isExpectedLoaded = !id || presentation?.id === id
 
-    const { status: saveStatus, isDirty, error: saveError, triggerSave } = useAutoSave({
+    const { status: saveStatus, isDirty, error: saveError, triggerSave, flushSave } = useAutoSave({
         presentation,
         enabled: !loading && !loadError && isExpectedLoaded,
         onCreated: handleCreated,
@@ -133,12 +135,20 @@ function useEditorPage() {
         dispatch(goToPrevSlide())
     }, [dispatch])
 
-    const handleBack = useCallback(() => {
+    const handleBack = useCallback(async () => {
+        if (presentation && isDirty && !loadError && isExpectedLoaded) {
+            const saved = await flushSave()
+            if (!saved && !window.confirm('Не удалось сохранить изменения. Выйти без сохранения?')) {
+                return
+            }
+        }
         navigate('/')
-    }, [navigate])
+    }, [presentation, isDirty, loadError, isExpectedLoaded, flushSave, navigate])
 
     const handleLogout = useCallback(() => {
         logout()
+        dispatch(clearServerState())
+        dispatch(clearHistory())
         dispatch(setToast({ message: 'Вы вышли из аккаунта', type: 'info' }))
         navigate('/login', { replace: true })
     }, [dispatch, navigate])

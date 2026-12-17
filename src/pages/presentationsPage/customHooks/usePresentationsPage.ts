@@ -16,6 +16,7 @@ import {
 } from '../../../store/slices/serverSlice.js'
 import { clearHistory } from '../../../store/slices/historySlice.js'
 import { setToast } from '../../../store/slices/uiSlice.js'
+import { clearServerState } from '../../../store/slices/serverSlice.js'
 import type { Presentation } from '../../../schemas/presentation.js'
 
 function usePresentationsPage() {
@@ -30,6 +31,7 @@ function usePresentationsPage() {
     const loadPresentations = useCallback(async () => {
         try {
             await dispatch(fetchPresentationsList()).unwrap()
+            dispatch(clearHistory())
         } catch (err) {
             const message = typeof err === 'string' ? err : 'Ошибка загрузки списка'
             dispatch(setToast({ message, type: 'error' }))
@@ -89,8 +91,11 @@ function usePresentationsPage() {
 
     const handleDelete = useCallback(
         async (id: string) => {
+            if (!window.confirm('Удалить эту презентацию?')) return
+
             try {
                 await dispatch(deletePresentationFromServer(id)).unwrap()
+                dispatch(clearHistory())
                 dispatch(setToast({ message: 'Презентация удалена', type: 'info' }))
             } catch (err) {
                 const message = typeof err === 'string' ? err : 'Не удалось удалить презентацию'
@@ -102,6 +107,8 @@ function usePresentationsPage() {
 
     const handleLogout = useCallback(() => {
         logout()
+        dispatch(clearServerState())
+        dispatch(clearHistory())
         dispatch(setToast({ message: 'Вы вышли из аккаунта', type: 'info' }))
         navigate('/login', { replace: true })
     }, [dispatch, navigate])

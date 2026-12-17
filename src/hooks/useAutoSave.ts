@@ -31,6 +31,24 @@ function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveO
     const initializedRef = useRef(false)
     const initializedIdRef = useRef<string | null>(null)
 
+    const flushSave = useCallback(async (): Promise<boolean> => {
+        if (timerRef.current !== null) {
+            window.clearTimeout(timerRef.current)
+            timerRef.current = null
+        }
+
+        if (!presentation || !isDirty) return true
+
+        try {
+            await dispatch(savePresentationToServer(presentation)).unwrap()
+            return true
+        } catch (err) {
+            const message = typeof err === 'string' ? err : 'Ошибка сохранения'
+            onError?.(message)
+            return false
+        }
+    }, [presentation, isDirty, dispatch, onError])
+
     const performSave = useCallback(
         async (target: Presentation) => {
             try {
@@ -95,7 +113,7 @@ function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveO
         void performSave(presentation)
     }, [presentation, performSave])
 
-    return { status, isDirty, error, triggerSave }
+    return { status, isDirty, error, triggerSave, flushSave }
 }
 
 export { useAutoSave }

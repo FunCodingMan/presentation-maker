@@ -1,4 +1,4 @@
-import { getToken } from './auth.js'
+import { getToken, logout } from './auth.js'
 
 const SERVER_URL = 'http://localhost:3000'
 const MAX_FILE_SIZE = 5 * 1024 * 1024
@@ -33,6 +33,12 @@ async function uploadImage(file: File): Promise<string> {
         headers,
         body: formData,
     })
+
+    if (res.status === 401) {
+        logout()
+        window.location.replace('/login')
+        throw new Error('Сессия истекла, войдите снова')
+    }
 
     if (!res.ok) {
         throw new Error(await getErrorMessage(res, 'Не удалось загрузить изображение'))

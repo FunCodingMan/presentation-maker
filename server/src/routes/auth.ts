@@ -4,15 +4,10 @@ import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import { prepare } from '../db.js'
 import { JWT_SECRET } from '../middleware/auth.js'
+import { LoginBodySchema, RegisterBodySchema, formatZodError } from '../schemas.js'
 
 const SALT_ROUNDS = 10
 const TOKEN_EXPIRES = '7d'
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-type AuthBody = {
-    email?: string
-    password?: string
-}
 
 type UserRow = {
     id: string
@@ -21,19 +16,13 @@ type UserRow = {
 }
 
 export default async function authRoutes(app: FastifyInstance): Promise<void> {
-    app.post<{ Body: AuthBody }>('/register', async (request, reply) => {
-        const email = request.body?.email?.trim().toLowerCase() ?? ''
-        const password = request.body?.password ?? ''
+    app.post('/register', async (request, reply) => {
+        const parsed = RegisterBodySchema.safeParse(request.body)
+        if (!parsed.success) {
+            return reply.status(400).send({ error: formatZodError(parsed.error) })
+        }
 
-        if (!email || !password) {
-            return reply.status(400).send({ error: 'Email и пароль обязательны' })
-        }
-        if (!EMAIL_REGEX.test(email)) {
-            return reply.status(400).send({ error: 'Некорректный формат email' })
-        }
-        if (password.length < 6) {
-            return reply.status(400).send({ error: 'Пароль должен содержать минимум 6 символов' })
-        }
+        const { email, password } = parsed.data
 
         const existing = prepare('SELECT id FROM users WHERE email = ?').get(email)
         if (existing) {
@@ -53,13 +42,13 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
         })
     })
 
-    app.post<{ Body: AuthBody }>('/login', async (request, reply) => {
-        const email = request.body?.email?.trim().toLowerCase() ?? ''
-        const password = request.body?.password ?? ''
-
-        if (!email || !password) {
-            return reply.status(400).send({ error: 'Email и пароль обязательны' })
+    app.post('/login', async (request, reply) => {
+        const parsed = LoginBodySchema.safeParse(request.body)
+        if (!parsed.success) {
+            return reply.status(400).send({ error: formatZodError(parsed.error) })
         }
+
+        const { email, password } = parsed.data
 
         const user = prepare('SELECT id, email, password FROM users WHERE email = ?').get(email) as
             | UserRow

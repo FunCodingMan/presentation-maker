@@ -1,5 +1,5 @@
 import { PresentationSchema, type Presentation } from '../schemas/presentation.js'
-import { getToken } from './auth.js'
+import { getToken, logout } from './auth.js'
 
 const API_BASE = 'http://localhost:3000/api'
 
@@ -67,6 +67,12 @@ async function getPresentations(): Promise<Presentation[]> {
     const res = await fetch(`${API_BASE}/presentations`, {
         headers: getAuthHeaders(false),
     })
+
+    if (res.status === 401) {
+        logout()
+        window.location.replace('/login')
+        throw new Error('Сессия истекла, войдите снова')
+    }
 
     if (!res.ok) {
         throw new Error(await getErrorMessage(res, 'Не удалось загрузить список презентаций'))

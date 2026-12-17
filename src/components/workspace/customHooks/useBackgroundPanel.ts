@@ -6,6 +6,8 @@ import {
     setSlideBackgroundGradient,
     setSlideBackgroundImage,
 } from '../../../store/slices/presentationSlice.js'
+import { setToast } from '../../../store/slices/uiSlice.js'
+import { uploadImage } from '../../../services/storage.js'
 import type { Background } from '../../../model/types/slide.js'
 
 type UseBackgroundPanelProps = {
@@ -22,21 +24,22 @@ export function useBackgroundPanel({
     const dispatch = useAppDispatch()
     const colorInputRef = useRef<HTMLInputElement>(null)
     const [previewColor, setPreviewColor] = useState<string | null>(null)
+    const [isUploading, setIsUploading] = useState(false)
 
     const [localColor, setLocalColor] = useState(
-        background?.type === 'color' ? background.color : '#ffffff'
+        background?.type === 'color' ? background.color : '#ffffff',
     )
     const [gradType, setGradType] = useState<'linear' | 'radial'>(
-        background?.type === 'gradient' ? (background.gradientType || 'linear') : 'linear'
+        background?.type === 'gradient' ? (background.gradientType || 'linear') : 'linear',
     )
     const [gradColor1, setGradColor1] = useState(
-        background?.type === 'gradient' ? background.colors[0] : '#a18cd1'
+        background?.type === 'gradient' ? background.colors[0] : '#a18cd1',
     )
     const [gradColor2, setGradColor2] = useState(
-        background?.type === 'gradient' ? background.colors[1] : '#fbc2eb'
+        background?.type === 'gradient' ? background.colors[1] : '#fbc2eb',
     )
     const [gradAngle, setGradAngle] = useState(
-        background?.type === 'gradient' ? (background.angle ?? 90) : 90
+        background?.type === 'gradient' ? (background.angle ?? 90) : 90,
     )
 
     useEffect(() => {
@@ -57,10 +60,13 @@ export function useBackgroundPanel({
         }
     }, [isVisible, activeSlideId])
 
-    const commitColor = useCallback((color: string) => {
-        if (!activeSlideId) return
-        dispatch(setSlideBackgroundColor({ slideId: activeSlideId, color }))
-    }, [activeSlideId, dispatch])
+    const commitColor = useCallback(
+        (color: string) => {
+            if (!activeSlideId) return
+            dispatch(setSlideBackgroundColor({ slideId: activeSlideId, color }))
+        },
+        [activeSlideId, dispatch],
+    )
 
     const handleColorChange = (color: string) => {
         setLocalColor(color)
@@ -88,28 +94,38 @@ export function useBackgroundPanel({
 
     const handleGradientChange = () => {
         if (!activeSlideId) return
-        dispatch(setSlideBackgroundGradient({
-            slideId: activeSlideId,
-            colors: [gradColor1, gradColor2],
-            angle: gradAngle,
-            gradientType: gradType,
-        }))
+        dispatch(
+            setSlideBackgroundGradient({
+                slideId: activeSlideId,
+                colors: [gradColor1, gradColor2],
+                angle: gradAngle,
+                gradientType: gradType,
+            }),
+        )
     }
 
-    const handleImageUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0]
-        if (!file || !file.type.startsWith('image/') || !activeSlideId) return
+    const handleImageUpload = useCallback(
+        async (e: React.ChangeEvent<HTMLInputElement>) => {
+            const input = e.target
+            const file = input.files?.[0]
+            if (!file || !activeSlideId) return
 
-        const reader = new FileReader()
-        reader.onload = (event) => {
-            const src = event.target?.result as string
-            if (src) {
+            setIsUploading(true)
+            try {
+                const src = await uploadImage(file)
                 dispatch(setSlideBackgroundImage({ slideId: activeSlideId, src }))
+                dispatch(setToast({ message: 'Фоновое изображение загружено', type: 'success' }))
+            } catch (err) {
+                const message =
+                    err instanceof Error ? err.message : 'Ошибка загрузки фонового изображения'
+                dispatch(setToast({ message, type: 'error' }))
+            } finally {
+                setIsUploading(false)
+                input.value = ''
             }
-        }
-        reader.readAsDataURL(file)
-        e.target.value = ''
-    }, [activeSlideId, dispatch])
+        },
+        [activeSlideId, dispatch],
+    )
 
     return {
         previewColor,
@@ -118,10 +134,15 @@ export function useBackgroundPanel({
         handleColorChange,
         handleClear,
         handleImageUpload,
-        gradType, setGradType,
-        gradColor1, setGradColor1,
-        gradColor2, setGradColor2,
-        gradAngle, setGradAngle,
+        isUploading,
+        gradType,
+        setGradType,
+        gradColor1,
+        setGradColor1,
+        gradColor2,
+        setGradColor2,
+        gradAngle,
+        setGradAngle,
         handleGradientChange,
     }
 }
