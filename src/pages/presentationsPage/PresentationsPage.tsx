@@ -1,106 +1,31 @@
-import { useCallback, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { logout } from '../../services/auth.js'
-import { generateId } from '../../model/functions/presentation.js'
-import { useAppDispatch, useAppSelector } from '../../store/hooks.js'
-import {
-    getIsCreating,
-    getListError,
-    getListLoading,
-    getPresentationsList,
-} from '../../store/slices/selectors.js'
-import {
-    createNewPresentation,
-    deletePresentationFromServer,
-    fetchPresentationsList,
-} from '../../store/slices/serverSlice.js'
-import { clearHistory } from '../../store/slices/historySlice.js'
-import { setToast } from '../../store/slices/uiSlice.js'
-import type { Presentation } from '../../schemas/presentation.js'
+import { Link } from 'react-router-dom'
 import { Button } from '../../components/common/button/Button.js'
 import { Spinner } from '../../components/common/spinner/Spinner.js'
 import { ImportButton } from '../../components/importButton/ImportButton.js'
+import { PresentationThumbnail } from '../../components/presentationThumbnail/PresentationThumbnail.js'
+import { usePresentationsPage } from '../customHooks/usePresentationsPage.js'
 import styles from './PresentationsPage.module.css'
 
+function formatSlidesCount(count: number): string {
+    const mod10 = count % 10
+    const mod100 = count % 100
+    if (mod10 === 1 && mod100 !== 11) return `${count} слайд`
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} слайда`
+    return `${count} слайдов`
+}
+
 function PresentationsPage() {
-    const dispatch = useAppDispatch()
-    const navigate = useNavigate()
-
-    const presentations = useAppSelector(getPresentationsList)
-    const loading = useAppSelector(getListLoading)
-    const error = useAppSelector(getListError)
-    const isCreating = useAppSelector(getIsCreating)
-
-    const loadPresentations = useCallback(async () => {
-        try {
-            await dispatch(fetchPresentationsList()).unwrap()
-        } catch (err) {
-            const message = typeof err === 'string' ? err : 'Ошибка загрузки списка'
-            dispatch(setToast({ message, type: 'error' }))
-        }
-    }, [dispatch])
-
-    useEffect(() => {
-        void loadPresentations()
-    }, [loadPresentations])
-
-    const handleCreate = async () => {
-        try {
-            const created = await dispatch(
-                createNewPresentation({
-                    id: '',
-                    name: 'Новая презентация',
-                    slides: [
-                        {
-                            id: generateId(),
-                            name: 'Слайд 1',
-                            background: { type: 'color', color: '#ffffff' },
-                            objects: [],
-                        },
-                    ],
-                }),
-            ).unwrap()
-            dispatch(setToast({ message: 'Презентация создана', type: 'success' }))
-            navigate(`/editor/${created.id}`)
-        } catch (err) {
-            const message = typeof err === 'string' ? err : 'Не удалось создать презентацию'
-            dispatch(setToast({ message, type: 'error' }))
-        }
-    }
-
-    const handleImport = async (imported: Presentation) => {
-        try {
-            const created = await dispatch(
-                createNewPresentation({
-                    ...imported,
-                    id: '',
-                }),
-            ).unwrap()
-            dispatch(clearHistory())
-            dispatch(setToast({ message: `Импортировано: ${created.name}`, type: 'success' }))
-            navigate(`/editor/${created.id}`)
-        } catch (err) {
-            const message =
-                typeof err === 'string' ? err : 'Не удалось сохранить импортированную презентацию'
-            dispatch(setToast({ message, type: 'error' }))
-        }
-    }
-
-    const handleDelete = async (id: string) => {
-        try {
-            await dispatch(deletePresentationFromServer(id)).unwrap()
-            dispatch(setToast({ message: 'Презентация удалена', type: 'info' }))
-        } catch (err) {
-            const message = typeof err === 'string' ? err : 'Не удалось удалить презентацию'
-            dispatch(setToast({ message, type: 'error' }))
-        }
-    }
-
-    const handleLogout = () => {
-        logout()
-        dispatch(setToast({ message: 'Вы вышли из аккаунта', type: 'info' }))
-        navigate('/login', { replace: true })
-    }
+    const {
+        presentations,
+        loading,
+        error,
+        isCreating,
+        loadPresentations,
+        handleCreate,
+        handleImport,
+        handleDelete,
+        handleLogout,
+    } = usePresentationsPage()
 
     return (
         <div className={styles.page}>
@@ -118,7 +43,7 @@ function PresentationsPage() {
             </div>
 
             {error && (
-                <div className={styles.errorText} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div className={styles.errorText}>
                     <span>{error}</span>
                     <Button text="Повторить" onClick={loadPresentations} />
                 </div>
@@ -131,17 +56,33 @@ function PresentationsPage() {
                     Презентаций пока нет. Нажмите «+ Создать новую».
                 </div>
             ) : (
-                <ul className={styles.list}>
+                <ul className={styles.grid}>
                     {presentations.map((p) => (
                         <li key={p.id} className={styles.card}>
-                            <Link to={`/editor/${p.id}`} className={styles.titleLink}>
-                                {p.name}
+                            <Link to={`/editor/${p.id}`} className={styles.previewLink}>
+                                <PresentationThumbnail slide={p.slides[0]} />
                             </Link>
-                            <div className={styles.cardActions}>
-                                <Link to={`/view/${p.id}`} className={styles.viewLink}>
-                                    Просмотр
-                                </Link>
-                                <Button text="Удалить" onClick={() => handleDelete(p.id)} />
+
+                            <div className={styles.cardBody}>
+                                <div className={styles.cardInfo}>
+                                    <Link
+                                        to={`/editor/${p.id}`}
+                                        className={styles.titleLink}
+                                        title={p.name}
+                                    >
+                                        {p.name}
+                                    </Link>
+                                    <span className={styles.meta}>
+                                        {formatSlidesCount(p.slides.length)}
+                                    </span>
+                                </div>
+
+                                <div className={styles.cardActions}>
+                                    <Link to={`/view/${p.id}`} className={styles.viewLink}>
+                                        Просмотр
+                                    </Link>
+                                    <Button text="Удалить" onClick={() => handleDelete(p.id)} />
+                                </div>
                             </div>
                         </li>
                     ))}
