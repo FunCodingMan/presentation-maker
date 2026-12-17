@@ -26,6 +26,8 @@ type ToolbarProps = {
     canRedo: boolean
     onUndo: () => void
     onRedo: () => void
+    onBack?: () => void
+    onLogout?: () => void
 }
 
 function Toolbar({
@@ -35,6 +37,8 @@ function Toolbar({
     canRedo,
     onUndo,
     onRedo,
+    onBack,
+    onLogout
 }: ToolbarProps) {
     const dispatch = useAppDispatch()
     const activeSlide = presentation.slides.find(s => s.id === activeSlideId) || presentation.slides[0]
@@ -123,6 +127,8 @@ function Toolbar({
     return (
         <div className={styles.toolbar}>
             <div className={styles.leftGroup}>
+                {onBack && <Button text="← Слайды" onClick={onBack} />}
+
                 <TextInput
                     value={presentation.name}
                     onChange={onNameChange}
@@ -179,6 +185,8 @@ function Toolbar({
             <div className={styles.rightGroup}>
                 <Button text="Слайд-шоу" onClick={onStartPreview} className={styles.primaryButton} />
             </div>
+
+            {onLogout && <Button text="Выйти" onClick={onLogout} />}
 
             <input 
                 type="file" 
