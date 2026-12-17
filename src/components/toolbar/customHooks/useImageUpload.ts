@@ -1,7 +1,9 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { generateId } from '../../../model/functions/presentation.js'
+import { uploadImage } from '../../../services/storage.js'
 import { useAppDispatch } from '../../../store/hooks.js'
 import { addImageObject } from '../../../store/slices/presentationSlice.js'
+import { setToast } from '../../../store/slices/uiSlice.js'
 
 type UseImageUploadProps = {
     activeSlideId: string | null
@@ -10,25 +12,19 @@ type UseImageUploadProps = {
 function useImageUpload({ activeSlideId }: UseImageUploadProps) {
     const fileInputRef = useRef<HTMLInputElement>(null)
     const dispatch = useAppDispatch()
+    const [isUploading, setIsUploading] = useState(false)
 
     const chooseFile = useCallback(() => {
         fileInputRef.current?.click()
     }, [])
 
-    const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
         if (!file || !activeSlideId) return
 
-        if (!file.type.startsWith('image/')) {
-            alert('Пожалуйста, выберите файл изображения.')
-            return
-        }
-
-        const reader = new FileReader()
-
-        reader.onload = (event) => {
-            const url = event.target?.result
-            if (typeof url !== 'string') return
+        setIsUploading(true)
+        try {
+            const url = await uploadImage(file)
 
             dispatch(addImageObject({
                 slideId: activeSlideId,
@@ -40,16 +36,24 @@ function useImageUpload({ activeSlideId }: UseImageUploadProps) {
                     filters: {},
                 },
             }))
-        }
 
-        reader.readAsDataURL(file)
-        e.target.value = ''
+            dispatch(setToast({ message: 'Изображение загружено', type: 'success' }))
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Ошибка загрузки изображения'
+            dispatch(setToast({ message, type: 'error' }))
+        } finally {
+            setIsUploading(false)
+            if (fileInputRef.current) {
+                fileInputRef.current.value = ''
+            }
+        }
     }, [activeSlideId, dispatch])
 
     return {
         fileInputRef,
         handleFileChange,
         chooseFile,
+        isUploading,
     }
 }
 

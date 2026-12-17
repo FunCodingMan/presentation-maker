@@ -60,7 +60,7 @@ function Toolbar({
         ? presentation.slides.findIndex(s => s.id === activeSlide.id)
         : -1
 
-    const { fileInputRef, handleFileChange, chooseFile } = useImageUpload({
+    const { fileInputRef, handleFileChange, chooseFile, isUploading } = useImageUpload({
         activeSlideId: activeSlide?.id ?? null,
     })
 
@@ -185,7 +185,11 @@ function Toolbar({
                     disabled={!activeSlide}
                 />
                 <Button text="Текст" onClick={onAddText} disabled={!activeSlide} />
-                <Button text="Картинка" onClick={chooseFile} disabled={!activeSlide} />
+                <Button
+                    text={isUploading ? 'Загрузка...' : 'Картинка'}
+                    onClick={chooseFile}
+                    disabled={!activeSlide || isUploading}
+                />
 
                 <ShapePicker onChange={onAddFigure} />
                 
@@ -210,12 +214,12 @@ function Toolbar({
                 {onLogout && <Button text="Выйти" onClick={onLogout} />}
             </div>
 
-            <input 
-                type="file" 
-                accept="image/*" 
-                ref={fileInputRef} 
-                style={{ display: 'none' }} 
-                onChange={handleFileChange} 
+            <input
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                ref={fileInputRef}
+                style={{ display: 'none' }}
+                onChange={handleFileChange}
             />
         </div>
     )

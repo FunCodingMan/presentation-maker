@@ -1,6 +1,19 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { FastifyInstance } from 'fastify'
 import { prepare } from '../db.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const UPLOADS_DIR = path.join(__dirname, '..', '..', 'uploads', 'presentations')
+
+const ALLOWED_MIME_TYPES: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/gif': 'gif',
+    'image/webp': 'webp',
+}
 
 type PresentationRow = {
     id: string
@@ -89,6 +102,41 @@ export default async function presentationRoutes(app: FastifyInstance): Promise<
             })
         },
     )
+
+    app.post('/upload', async (request, reply) => {
+        const file = await request.file()
+        if (!file) {
+            return reply.code(400).send({ error: 'Файл не передан' })
+        }
+
+        const ext = ALLOWED_MIME_TYPES[file.mimetype]
+        if (!ext) {
+            file.file.resume()
+            return reply.code(400).send({
+                error: 'Допустимы только изображения JPEG, PNG, GIF или WebP',
+            })
+        }
+
+        let buffer: Buffer
+        try {
+            buffer = await file.toBuffer()
+        } catch (err) {
+            if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') {
+                return reply.code(413).send({
+                    error: 'Размер файла не должен превышать 5 МБ',
+                })
+            }
+            throw err
+        }
+
+        await fs.mkdir(UPLOADS_DIR, { recursive: true })
+        const filename = `${crypto.randomUUID()}.${ext}`
+        await fs.writeFile(path.join(UPLOADS_DIR, filename), buffer)
+
+        return reply.code(201).send({
+            url: `/uploads/presentations/${filename}`,
+        })
+    })
 
     app.put<{ Params: { id: string }; Body: UpdatePresentationBody }>(
         '/:id',
