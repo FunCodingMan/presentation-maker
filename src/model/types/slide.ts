@@ -37,4 +37,4 @@ export type {
     BackgroundColor,
     BackGroundImage,
     BackgroundGradient,
-}
+} from '../../schemas/presentation.js'

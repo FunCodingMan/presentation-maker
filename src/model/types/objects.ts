@@ -77,4 +77,4 @@ export type {
     TextStyle,
     FigureStyle,
     TextSpan
-}
+} from '../../schemas/presentation.js'

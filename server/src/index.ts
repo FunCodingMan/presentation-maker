@@ -28,7 +28,7 @@ await app.register(staticPlugin, {
     root: uploadsRoot,
     prefix: '/uploads/',
 })
-await app.register(authPlugin)  
+await app.register(authPlugin)
 
 await app.register(authRoutes, { prefix: '/api/auth' })
 await app.register(presentationRoutes, { prefix: '/api/presentations' })
