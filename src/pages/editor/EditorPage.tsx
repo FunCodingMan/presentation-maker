@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '../../store/hooks.js'
 import {
@@ -10,11 +10,13 @@ import {
     goToNextSlide,
     goToPrevSlide,
     setPresentation,
+    setPresentationId,
     setPreviewMode,
 } from '../../store/slices/presentationSlice.js'
 import { generateId } from '../../model/functions/presentation.js'
 import { getPresentation as fetchPresentationFromApi } from '../../services/presentation.js'
 import { logout } from '../../services/auth.js'
+import { useAutoSave } from '../../hooks/useAutoSave.js'
 import { Toolbar } from '../../components/toolbar/Toolbar.js'
 import { SlideList } from '../../components/slideList/SlideList.js'
 import { Workspace } from '../../components/workspace/Workspace.js'
@@ -32,11 +34,17 @@ function EditorPage() {
     const activeSlideId = useAppSelector(getActiveSlideId)
     const isPreviewMode = useAppSelector(getIsPreviewMode)
     const [loading, setLoading] = useState(true)
+    const justCreatedIdRef = useRef<string | null>(null)
 
     const { canUndo, canRedo, onUndo, onRedo } = useHistoryUI()
     useHistoryShortcuts()
 
     useEffect(() => {
+        if (id && justCreatedIdRef.current === id) {
+            return
+        }
+        justCreatedIdRef.current = null
+
         let cancelled = false
 
         const loadPresentation = async () => {
@@ -78,6 +86,32 @@ function EditorPage() {
         }
     }, [id, dispatch, navigate])
 
+    const handleCreated = useCallback(
+        (newId: string) => {
+            justCreatedIdRef.current = newId
+            dispatch(setPresentationId(newId))
+            navigate(`/editor/${newId}`, { replace: true })
+        },
+        [dispatch, navigate],
+    )
+
+    const { status: saveStatus, isDirty, triggerSave } = useAutoSave({
+        presentation,
+        enabled: !loading,
+        onCreated: handleCreated,
+    })
+
+    useEffect(() => {
+        if (!isDirty) return
+
+        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+            e.preventDefault()
+        }
+
+        window.addEventListener('beforeunload', handleBeforeUnload)
+        return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+    }, [isDirty])
+
     const handleClosePreview = () => {
         if (document.fullscreenElement) {
             document.exitFullscreen().catch((err) => console.error(err))
@@ -115,6 +149,8 @@ function EditorPage() {
                 canRedo={canRedo}
                 onUndo={onUndo}
                 onRedo={onRedo}
+                saveStatus={saveStatus}
+                onSave={triggerSave}
                 onBack={() => navigate('/')}
                 onLogout={handleLogout}
             />

@@ -376,6 +376,11 @@ const presentationSlice = createSlice({
     clearSlideBackground: (state, action: PayloadAction<SlidePayload>) => {
       applySlideModification(state, action.payload.slideId, clearSlideBackgroundFn, undefined);
     },
+    setPresentationId: (state, action: PayloadAction<string>) => {
+      if (state.presentation) {
+        state.presentation.id = action.payload;
+      }
+    },
   },
 });
 
@@ -410,6 +415,7 @@ export const {
   setSlideBackgroundImage,
   setSlideBackgroundGradient,
   clearSlideBackground,
+  setPresentationId
 } = presentationSlice.actions;
 
 export default presentationSlice.reducer;

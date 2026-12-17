@@ -18,6 +18,14 @@ import styles from './Toolbar.module.css'
 import { ShapePicker } from '../common/shapePicker/ShapePicker.js'
 import { useImageUpload } from './customHooks/useImageUpload.js'
 import { usePdfExport } from './customHooks/usePdfExport.js'
+import type { SaveStatus } from '../../hooks/useAutoSave.js'
+
+const SAVE_STATUS_MESSAGES: Record<SaveStatus, string> = {
+    idle: 'Не сохранено',
+    saving: 'Сохранение...',
+    saved: 'Сохранено',
+    error: 'Ошибка сохранения',
+}
 
 type ToolbarProps = {
     presentation: Presentation
@@ -26,6 +34,8 @@ type ToolbarProps = {
     canRedo: boolean
     onUndo: () => void
     onRedo: () => void
+    saveStatus?: SaveStatus
+    onSave?: () => void
     onBack?: () => void
     onLogout?: () => void
 }
@@ -37,6 +47,8 @@ function Toolbar({
     canRedo,
     onUndo,
     onRedo,
+    saveStatus,
+    onSave,
     onBack,
     onLogout
 }: ToolbarProps) {
@@ -183,10 +195,16 @@ function Toolbar({
             </div>
 
             <div className={styles.rightGroup}>
+                {saveStatus && onSave && (
+                    <Button
+                        text={SAVE_STATUS_MESSAGES[saveStatus]}
+                        onClick={onSave}
+                        disabled={saveStatus === 'saving'}
+                    />
+                )}
                 <Button text="Слайд-шоу" onClick={onStartPreview} className={styles.primaryButton} />
+                {onLogout && <Button text="Выйти" onClick={onLogout} />}
             </div>
-
-            {onLogout && <Button text="Выйти" onClick={onLogout} />}
 
             <input 
                 type="file" 
