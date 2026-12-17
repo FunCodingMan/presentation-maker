@@ -1,41 +1,42 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import {
-    createPresentation,
-    deletePresentation,
-    getPresentations,
-} from '../../services/presentation.js'
 import { logout } from '../../services/auth.js'
 import { generateId } from '../../model/functions/presentation.js'
-import { useAppDispatch } from '../../store/hooks.js'
+import { useAppDispatch, useAppSelector } from '../../store/hooks.js'
+import {
+    getIsCreating,
+    getListError,
+    getListLoading,
+    getPresentationsList,
+} from '../../store/slices/selectors.js'
+import {
+    createNewPresentation,
+    deletePresentationFromServer,
+    fetchPresentationsList,
+} from '../../store/slices/serverSlice.js'
+import { clearHistory } from '../../store/slices/historySlice.js'
 import { setToast } from '../../store/slices/uiSlice.js'
 import type { Presentation } from '../../schemas/presentation.js'
-import { Spinner } from '../../components/common/spinner/Spinner.js'
 import { Button } from '../../components/common/button/Button.js'
-import { clearHistory } from '../../store/slices/historySlice.js'
+import { Spinner } from '../../components/common/spinner/Spinner.js'
 import { ImportButton } from '../../components/importButton/ImportButton.js'
 import styles from './PresentationsPage.module.css'
 
 function PresentationsPage() {
     const dispatch = useAppDispatch()
     const navigate = useNavigate()
-    const [presentations, setPresentations] = useState<Presentation[]>([])
-    const [loading, setLoading] = useState(true)
-    const [isCreating, setIsCreating] = useState(false)
-    const [error, setError] = useState<string | null>(null)
+
+    const presentations = useAppSelector(getPresentationsList)
+    const loading = useAppSelector(getListLoading)
+    const error = useAppSelector(getListError)
+    const isCreating = useAppSelector(getIsCreating)
 
     const loadPresentations = useCallback(async () => {
-        setLoading(true)
-        setError(null)
         try {
-            const data = await getPresentations()
-            setPresentations(data)
+            await dispatch(fetchPresentationsList()).unwrap()
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Ошибка загрузки списка'
-            setError(message)
+            const message = typeof err === 'string' ? err : 'Ошибка загрузки списка'
             dispatch(setToast({ message, type: 'error' }))
-        } finally {
-            setLoading(false)
         }
     }, [dispatch])
 
@@ -44,52 +45,53 @@ function PresentationsPage() {
     }, [loadPresentations])
 
     const handleCreate = async () => {
-        setIsCreating(true)
         try {
-            const created = await createPresentation({
-                id: '',
-                name: 'Новая презентация',
-                slides: [
-                    {
-                        id: generateId(),
-                        name: 'Слайд 1',
-                        background: { type: 'color', color: '#ffffff' },
-                        objects: [],
-                    },
-                ],
-            })
+            const created = await dispatch(
+                createNewPresentation({
+                    id: '',
+                    name: 'Новая презентация',
+                    slides: [
+                        {
+                            id: generateId(),
+                            name: 'Слайд 1',
+                            background: { type: 'color', color: '#ffffff' },
+                            objects: [],
+                        },
+                    ],
+                }),
+            ).unwrap()
             dispatch(setToast({ message: 'Презентация создана', type: 'success' }))
             navigate(`/editor/${created.id}`)
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Не удалось создать презентацию'
+            const message = typeof err === 'string' ? err : 'Не удалось создать презентацию'
             dispatch(setToast({ message, type: 'error' }))
-        } finally {
-            setIsCreating(false)
         }
     }
 
     const handleImport = async (imported: Presentation) => {
         try {
-            const created = await createPresentation({
-                ...imported,
-                id: '',
-            })
+            const created = await dispatch(
+                createNewPresentation({
+                    ...imported,
+                    id: '',
+                }),
+            ).unwrap()
             dispatch(clearHistory())
             dispatch(setToast({ message: `Импортировано: ${created.name}`, type: 'success' }))
             navigate(`/editor/${created.id}`)
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Не удалось сохранить импортированную презентацию'
+            const message =
+                typeof err === 'string' ? err : 'Не удалось сохранить импортированную презентацию'
             dispatch(setToast({ message, type: 'error' }))
         }
     }
 
     const handleDelete = async (id: string) => {
         try {
-            await deletePresentation(id)
-            setPresentations((prev) => prev.filter((p) => p.id !== id))
+            await dispatch(deletePresentationFromServer(id)).unwrap()
             dispatch(setToast({ message: 'Презентация удалена', type: 'info' }))
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Не удалось удалить презентацию'
+            const message = typeof err === 'string' ? err : 'Не удалось удалить презентацию'
             dispatch(setToast({ message, type: 'error' }))
         }
     }

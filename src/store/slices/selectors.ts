@@ -40,6 +40,16 @@ const getCanRedo = (state: RootState) => state.history.future.length > 0;
 
 const getToast = (state: RootState) => state.ui.toast;
 
+const getPresentationsList = (state: RootState) => state.server.presentationsList
+const getListLoading = (state: RootState) => state.server.listLoading
+const getListError = (state: RootState) => state.server.listError
+const getIsCreating = (state: RootState) => state.server.isCreating
+const getCurrentLoading = (state: RootState) => state.server.currentLoading
+const getCurrentError = (state: RootState) => state.server.currentError
+const getSaveStatus = (state: RootState) => state.server.saveStatus
+const getSaveError = (state: RootState) => state.server.saveError
+const getIsDirty = (state: RootState) => state.server.isDirty
+
 export {
   getPresentation,
   getSlides,
@@ -50,5 +60,14 @@ export {
   getCanUndo,
   getCanRedo,
   getIsPreviewMode,
-  getToast
+  getToast,
+  getPresentationsList,
+  getListLoading,
+  getListError,
+  getIsCreating,
+  getCurrentLoading,
+  getCurrentError,
+  getSaveStatus,
+  getSaveError,
+  getIsDirty
 };

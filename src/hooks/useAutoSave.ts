@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { savePresentation } from '../services/presentation.js'
+import { useCallback, useEffect, useRef } from 'react'
 import type { Presentation } from '../schemas/presentation.js'
+import { useAppDispatch, useAppSelector } from '../store/hooks.js'
+import { getIsDirty, getSaveError, getSaveStatus } from '../store/slices/selectors.js'
+import {
+    markDirty,
+    savePresentationToServer,
+    syncSavedState,
+    type SaveStatus,
+} from '../store/slices/serverSlice.js'
 
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+export type { SaveStatus }
 
 type UseAutoSaveOptions = {
     presentation: Presentation | null
@@ -14,9 +21,10 @@ type UseAutoSaveOptions = {
 const AUTOSAVE_DELAY_MS = 2000
 
 function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveOptions) {
-    const [status, setStatus] = useState<SaveStatus>('idle')
-    const [isDirty, setIsDirty] = useState(false)
-    const [error, setError] = useState<string | null>(null)
+    const dispatch = useAppDispatch()
+    const status = useAppSelector(getSaveStatus)
+    const isDirty = useAppSelector(getIsDirty)
+    const error = useAppSelector(getSaveError)
 
     const timerRef = useRef<number | null>(null)
     const lastSavedRef = useRef<string>('')
@@ -25,10 +33,8 @@ function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveO
 
     const performSave = useCallback(
         async (target: Presentation) => {
-            setStatus('saving')
-            setError(null)
             try {
-                const saved = await savePresentation(target)
+                const saved = await dispatch(savePresentationToServer(target)).unwrap()
 
                 if (!target.id && saved.id) {
                     initializedIdRef.current = saved.id
@@ -37,17 +43,12 @@ function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveO
                 } else {
                     lastSavedRef.current = JSON.stringify(target)
                 }
-
-                setIsDirty(false)
-                setStatus('saved')
             } catch (err) {
-                const message = err instanceof Error ? err.message : 'Ошибка сохранения'
-                setError(message)
-                setStatus('error')
+                const message = typeof err === 'string' ? err : 'Ошибка сохранения'
                 onError?.(message)
             }
         },
-        [onCreated, onError],
+        [dispatch, onCreated, onError],
     )
 
     useEffect(() => {
@@ -63,15 +64,13 @@ function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveO
             initializedRef.current = true
             initializedIdRef.current = presentation.id
             lastSavedRef.current = currentJson
-            setIsDirty(false)
-            setStatus(presentation.id ? 'saved' : 'idle')
+            dispatch(syncSavedState(presentation.id ? 'saved' : 'idle'))
             return
         }
 
         if (currentJson === lastSavedRef.current) return
 
-        setIsDirty(true)
-        setStatus('idle')
+        dispatch(markDirty())
 
         if (timerRef.current !== null) {
             window.clearTimeout(timerRef.current)
@@ -86,7 +85,7 @@ function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveO
                 window.clearTimeout(timerRef.current)
             }
         }
-    }, [presentation, enabled, performSave])
+    }, [presentation, enabled, dispatch, performSave])
 
     const triggerSave = useCallback(() => {
         if (!presentation) return

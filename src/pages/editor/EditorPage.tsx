@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '../../store/hooks.js'
 import {
     getActiveSlideId,
+    getCurrentError,
+    getCurrentLoading,
     getIsPreviewMode,
     getPresentation,
 } from '../../store/slices/selectors.js'
@@ -13,9 +15,12 @@ import {
     setPresentationId,
     setPreviewMode,
 } from '../../store/slices/presentationSlice.js'
+import {
+    fetchPresentationById,
+    resetEditorServerState,
+} from '../../store/slices/serverSlice.js'
 import { setToast } from '../../store/slices/uiSlice.js'
 import { generateId } from '../../model/functions/presentation.js'
-import { getPresentation as fetchPresentationFromApi } from '../../services/presentation.js'
 import { logout } from '../../services/auth.js'
 import { useAutoSave } from '../../hooks/useAutoSave.js'
 import { Toolbar } from '../../components/toolbar/Toolbar.js'
@@ -36,13 +41,25 @@ function EditorPage() {
     const presentation = useAppSelector(getPresentation)
     const activeSlideId = useAppSelector(getActiveSlideId)
     const isPreviewMode = useAppSelector(getIsPreviewMode)
-    const [loading, setLoading] = useState(true)
-    const [loadError, setLoadError] = useState<string | null>(null)
-    const [reloadAttempt, setReloadAttempt] = useState(0)
+    const loading = useAppSelector(getCurrentLoading)
+    const loadError = useAppSelector(getCurrentError)
+
     const justCreatedIdRef = useRef<string | null>(null)
 
     const { canUndo, canRedo, onUndo, onRedo } = useHistoryUI()
     useHistoryShortcuts()
+
+    const loadById = useCallback(
+        async (presentationId: string) => {
+            try {
+                await dispatch(fetchPresentationById(presentationId)).unwrap()
+            } catch (err) {
+                const message = typeof err === 'string' ? err : 'Не удалось загрузить презентацию'
+                dispatch(setToast({ message, type: 'error' }))
+            }
+        },
+        [dispatch],
+    )
 
     useEffect(() => {
         if (id && justCreatedIdRef.current === id) {
@@ -50,13 +67,10 @@ function EditorPage() {
         }
         justCreatedIdRef.current = null
 
-        let cancelled = false
-
-        const loadPresentation = async () => {
-            setLoadError(null)
-
-            if (!id) {
-                dispatch(setPresentation({
+        if (!id) {
+            dispatch(resetEditorServerState())
+            dispatch(
+                setPresentation({
                     id: '',
                     name: 'Новая презентация',
                     slides: [
@@ -67,34 +81,13 @@ function EditorPage() {
                             objects: [],
                         },
                     ],
-                }))
-                if (!cancelled) setLoading(false)
-                return
-            }
-
-            setLoading(true)
-            try {
-                const loaded = await fetchPresentationFromApi(id)
-                if (!cancelled) {
-                    dispatch(setPresentation(loaded))
-                    setLoading(false)
-                }
-            } catch (err) {
-                if (!cancelled) {
-                    const message = err instanceof Error ? err.message : 'Не удалось загрузить презентацию'
-                    setLoadError(message)
-                    setLoading(false)
-                    dispatch(setToast({ message, type: 'error' }))
-                }
-            }
+                }),
+            )
+            return
         }
 
-        void loadPresentation()
-
-        return () => {
-            cancelled = true
-        }
-    }, [id, reloadAttempt, dispatch])
+        void loadById(id)
+    }, [id, dispatch, loadById])
 
     const handleCreated = useCallback(
         (newId: string) => {
@@ -112,9 +105,11 @@ function EditorPage() {
         [dispatch],
     )
 
+    const isExpectedLoaded = !id || presentation?.id === id
+
     const { status: saveStatus, isDirty, error: saveError, triggerSave } = useAutoSave({
         presentation,
-        enabled: !loading && !loadError,
+        enabled: !loading && !loadError && isExpectedLoaded,
         onCreated: handleCreated,
         onError: handleSaveError,
     })
@@ -143,7 +138,7 @@ function EditorPage() {
         navigate('/login', { replace: true })
     }
 
-    if (loading) {
+    if (loading || (!loadError && !isExpectedLoaded)) {
         return <Spinner label="Загрузка презентации..." />
     }
 
@@ -152,7 +147,7 @@ function EditorPage() {
             <div style={{ padding: 32, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
                 <p style={{ color: '#c62828', margin: 0 }}>{loadError || 'Презентация не найдена'}</p>
                 <div style={{ display: 'flex', gap: 10 }}>
-                    <Button text="Повторить" onClick={() => setReloadAttempt((n) => n + 1)} />
+                    {id && <Button text="Повторить" onClick={() => void loadById(id)} />}
                     <Button text="К списку презентаций" onClick={() => navigate('/')} />
                 </div>
             </div>
