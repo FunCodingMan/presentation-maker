@@ -12,6 +12,8 @@ import { setToast } from '../../store/slices/uiSlice.js'
 import type { Presentation } from '../../schemas/presentation.js'
 import { Spinner } from '../../components/common/spinner/Spinner.js'
 import { Button } from '../../components/common/button/Button.js'
+import { clearHistory } from '../../store/slices/historySlice.js'
+import { ImportButton } from '../../components/importButton/ImportButton.js'
 import styles from './PresentationsPage.module.css'
 
 function PresentationsPage() {
@@ -66,6 +68,21 @@ function PresentationsPage() {
         }
     }
 
+    const handleImport = async (imported: Presentation) => {
+        try {
+            const created = await createPresentation({
+                ...imported,
+                id: '',
+            })
+            dispatch(clearHistory())
+            dispatch(setToast({ message: `Импортировано: ${created.name}`, type: 'success' }))
+            navigate(`/editor/${created.id}`)
+        } catch (err) {
+            const message = err instanceof Error ? err.message : 'Не удалось сохранить импортированную презентацию'
+            dispatch(setToast({ message, type: 'error' }))
+        }
+    }
+
     const handleDelete = async (id: string) => {
         try {
             await deletePresentation(id)
@@ -93,6 +110,7 @@ function PresentationsPage() {
                         onClick={handleCreate}
                         disabled={isCreating}
                     />
+                    <ImportButton onImported={handleImport} />
                     <Button text="Выйти" onClick={handleLogout} />
                 </div>
             </div>

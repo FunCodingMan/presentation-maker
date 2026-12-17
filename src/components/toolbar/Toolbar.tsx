@@ -19,6 +19,8 @@ import { ShapePicker } from '../common/shapePicker/ShapePicker.js'
 import { useImageUpload } from './customHooks/useImageUpload.js'
 import { usePdfExport } from './customHooks/usePdfExport.js'
 import type { SaveStatus } from '../../hooks/useAutoSave.js'
+import { ExportButton } from '../exportButton/ExportButton.js'
+import { ImportButton } from '../importButton/ImportButton.js'
 
 const SAVE_STATUS_MESSAGES: Record<SaveStatus, string> = {
     idle: 'Не сохранено',
@@ -192,6 +194,8 @@ function Toolbar({
                     onClick={() => exportToPdf(presentation)}
                     disabled={isExporting} 
                 />
+                <ExportButton presentation={presentation} />
+                <ImportButton currentPresentationId={presentation.id} />
             </div>
 
             <div className={styles.rightGroup}>
