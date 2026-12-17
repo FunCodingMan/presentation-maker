@@ -5,6 +5,7 @@ import type { Presentation } from '../../schemas/presentation.js'
 import { PreviewOverlay } from '../../components/previewOverlay/PreviewOverlay.js'
 import { Button } from '../../components/common/button/Button.js'
 import { Spinner } from '../../components/common/spinner/Spinner.js'
+import styles from './ViewPage.module.css'
 
 function ViewPage() {
     const { id } = useParams<{ id: string }>()
@@ -64,9 +65,9 @@ function ViewPage() {
 
     if (error || !presentation) {
         return (
-            <div style={{ padding: 32, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
-                <p style={{ color: '#c62828', margin: 0 }}>{error || 'Презентация не найдена'}</p>
-                <div style={{ display: 'flex', gap: 10 }}>
+            <div className={styles.stateContainer}>
+                <p className={styles.errorMessage}>{error || 'Презентация не найдена'}</p>
+                <div className={styles.actions}>
                     <Button text="Повторить" onClick={() => setReloadAttempt((n) => n + 1)} />
                     <Button text="К списку презентаций" onClick={() => navigate('/')} />
                 </div>
@@ -76,8 +77,8 @@ function ViewPage() {
 
     if (presentation.slides.length === 0) {
         return (
-            <div style={{ padding: 32, textAlign: 'center' }}>
-                <p>В презентации нет слайдов</p>
+            <div className={styles.stateContainer}>
+                <p className={styles.emptyMessage}>В презентации нет слайдов</p>
                 <Button text="К списку презентаций" onClick={() => navigate('/')} />
             </div>
         )

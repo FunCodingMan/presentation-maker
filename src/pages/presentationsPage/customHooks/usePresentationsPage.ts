@@ -1,22 +1,22 @@
 import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { logout } from '../../services/auth.js'
-import { generateId } from '../../model/functions/presentation.js'
-import { useAppDispatch, useAppSelector } from '../../store/hooks.js'
+import { logout } from '../../../services/auth.js'
+import { generateId } from '../../../model/functions/presentation.js'
+import { useAppDispatch, useAppSelector } from '../../../store/hooks.js'
 import {
     getIsCreating,
     getListError,
     getListLoading,
     getPresentationsList,
-} from '../../store/slices/selectors.js'
+} from '../../../store/slices/selectors.js'
 import {
     createNewPresentation,
     deletePresentationFromServer,
     fetchPresentationsList,
-} from '../../store/slices/serverSlice.js'
-import { clearHistory } from '../../store/slices/historySlice.js'
-import { setToast } from '../../store/slices/uiSlice.js'
-import type { Presentation } from '../../schemas/presentation.js'
+} from '../../../store/slices/serverSlice.js'
+import { clearHistory } from '../../../store/slices/historySlice.js'
+import { setToast } from '../../../store/slices/uiSlice.js'
+import type { Presentation } from '../../../schemas/presentation.js'
 
 function usePresentationsPage() {
     const dispatch = useAppDispatch()

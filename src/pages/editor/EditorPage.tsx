@@ -4,8 +4,9 @@ import { Workspace } from '../../components/workspace/Workspace.js'
 import { PreviewOverlay } from '../../components/previewOverlay/PreviewOverlay.js'
 import { Spinner } from '../../components/common/spinner/Spinner.js'
 import { Button } from '../../components/common/button/Button.js'
-import { useEditorPage } from '../customHooks/useEditorPage.js'
-import styles from '../../components/app/App.module.css'
+import { useEditorPage } from './customHooks/useEditorPage.js'
+import appStyles from '../../components/app/App.module.css'
+import styles from './EditorPage.module.css'
 
 function EditorPage() {
     const {
@@ -36,20 +37,11 @@ function EditorPage() {
 
     if (loadError || !presentation) {
         return (
-            <div
-                style={{
-                    padding: 32,
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12,
-                    alignItems: 'center',
-                }}
-            >
-                <p style={{ color: '#c62828', margin: 0 }}>
+            <div className={styles.errorState}>
+                <p className={styles.errorMessage}>
                     {loadError || 'Презентация не найдена'}
                 </p>
-                <div style={{ display: 'flex', gap: 10 }}>
+                <div className={styles.errorActions}>
                     {canRetryLoad && <Button text="Повторить" onClick={handleRetryLoad} />}
                     <Button text="К списку презентаций" onClick={handleBack} />
                 </div>
@@ -70,7 +62,7 @@ function EditorPage() {
     }
 
     return (
-        <div className={styles.appContainer}>
+        <div className={appStyles.appContainer}>
             <Toolbar
                 presentation={presentation}
                 activeSlideId={activeSlideId}
@@ -85,24 +77,13 @@ function EditorPage() {
             />
 
             {saveStatus === 'error' && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 12,
-                        padding: '8px 16px',
-                        backgroundColor: '#ffebee',
-                        color: '#b71c1c',
-                        fontSize: 14,
-                    }}
-                >
+                <div className={styles.saveErrorBanner}>
                     <span>Не удалось сохранить изменения{saveError ? `: ${saveError}` : ''}</span>
                     <Button text="Повторить сохранение" onClick={triggerSave} />
                 </div>
             )}
 
-            <div className={styles.mainArea}>
+            <div className={appStyles.mainArea}>
                 <SlideList slides={presentation.slides} activeSlideId={activeSlideId} />
                 <Workspace slides={presentation.slides} activeSlideId={activeSlideId} />
             </div>

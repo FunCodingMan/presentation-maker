@@ -1,30 +1,30 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useAppDispatch, useAppSelector } from '../../store/hooks.js'
+import { useAppDispatch, useAppSelector } from '../../../store/hooks.js'
 import {
     getActiveSlideId,
     getCurrentError,
     getCurrentLoading,
     getIsPreviewMode,
     getPresentation,
-} from '../../store/slices/selectors.js'
+} from '../../../store/slices/selectors.js'
 import {
     goToNextSlide,
     goToPrevSlide,
     setPresentation,
     setPresentationId,
     setPreviewMode,
-} from '../../store/slices/presentationSlice.js'
+} from '../../../store/slices/presentationSlice.js'
 import {
     fetchPresentationById,
     resetEditorServerState,
-} from '../../store/slices/serverSlice.js'
-import { setToast } from '../../store/slices/uiSlice.js'
-import { generateId } from '../../model/functions/presentation.js'
-import { logout } from '../../services/auth.js'
-import { useAutoSave } from '../../hooks/useAutoSave.js'
-import { useHistoryUI } from '../../components/app/customHooks/useHistoryUI.js'
-import { useHistoryShortcuts } from '../../components/app/customHooks/useHistoryShortcuts.js'
+} from '../../../store/slices/serverSlice.js'
+import { setToast } from '../../../store/slices/uiSlice.js'
+import { generateId } from '../../../model/functions/presentation.js'
+import { logout } from '../../../services/auth.js'
+import { useAutoSave } from '../../../hooks/useAutoSave.js'
+import { useHistoryUI } from '../../../components/app/customHooks/useHistoryUI.js'
+import { useHistoryShortcuts } from '../../../components/app/customHooks/useHistoryShortcuts.js'
 
 function useEditorPage() {
     const { id } = useParams<{ id?: string }>()

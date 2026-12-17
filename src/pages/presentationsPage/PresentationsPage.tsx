@@ -3,7 +3,7 @@ import { Button } from '../../components/common/button/Button.js'
 import { Spinner } from '../../components/common/spinner/Spinner.js'
 import { ImportButton } from '../../components/importButton/ImportButton.js'
 import { PresentationThumbnail } from '../../components/presentationThumbnail/PresentationThumbnail.js'
-import { usePresentationsPage } from '../customHooks/usePresentationsPage.js'
+import { usePresentationsPage } from './customHooks/usePresentationsPage.js'
 import styles from './PresentationsPage.module.css'
 
 function formatSlidesCount(count: number): string {
