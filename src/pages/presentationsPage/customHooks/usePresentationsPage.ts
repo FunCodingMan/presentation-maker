@@ -36,10 +36,10 @@ function usePresentationsPage() {
             const message = typeof err === 'string' ? err : 'Ошибка загрузки списка'
             dispatch(setToast({ message, type: 'error' }))
         }
-    }, [dispatch])
+    }, [])
 
     useEffect(() => {
-        void loadPresentations()
+        loadPresentations()
     }, [loadPresentations])
 
     const handleCreate = useCallback(async () => {
@@ -64,7 +64,7 @@ function usePresentationsPage() {
             const message = typeof err === 'string' ? err : 'Не удалось создать презентацию'
             dispatch(setToast({ message, type: 'error' }))
         }
-    }, [dispatch, navigate])
+    }, [navigate])
 
     const handleImport = useCallback(
         async (imported: Presentation) => {
@@ -85,9 +85,7 @@ function usePresentationsPage() {
                         : 'Не удалось сохранить импортированную презентацию'
                 dispatch(setToast({ message, type: 'error' }))
             }
-        },
-        [dispatch, navigate],
-    )
+        }, [navigate])
 
     const handleDelete = useCallback(
         async (id: string) => {
@@ -101,9 +99,7 @@ function usePresentationsPage() {
                 const message = typeof err === 'string' ? err : 'Не удалось удалить презентацию'
                 dispatch(setToast({ message, type: 'error' }))
             }
-        },
-        [dispatch],
-    )
+        }, [])
 
     const handleLogout = useCallback(() => {
         logout()
@@ -111,7 +107,7 @@ function usePresentationsPage() {
         dispatch(clearHistory())
         dispatch(setToast({ message: 'Вы вышли из аккаунта', type: 'info' }))
         navigate('/login', { replace: true })
-    }, [dispatch, navigate])
+    }, [dispatch])
 
     return {
         presentations,

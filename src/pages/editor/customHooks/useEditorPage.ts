@@ -44,17 +44,14 @@ function useEditorPage() {
     const { canUndo, canRedo, onUndo, onRedo } = useHistoryUI()
     useHistoryShortcuts()
 
-    const loadById = useCallback(
-        async (presentationId: string) => {
-            try {
-                await dispatch(fetchPresentationById(presentationId)).unwrap()
-            } catch (err) {
-                const message = typeof err === 'string' ? err : 'Не удалось загрузить презентацию'
-                dispatch(setToast({ message, type: 'error' }))
-            }
-        },
-        [dispatch],
-    )
+    const loadById = useCallback(async (presentationId: string) => {
+        try {
+            await dispatch(fetchPresentationById(presentationId)).unwrap()
+        } catch (err) {
+            const message = typeof err === 'string' ? err : 'Не удалось загрузить презентацию'
+            dispatch(setToast({ message, type: 'error' }))
+        }
+    }, [])
 
     useEffect(() => {
         if (id && justCreatedIdRef.current === id) {
@@ -81,24 +78,20 @@ function useEditorPage() {
             return
         }
 
-        void loadById(id)
-    }, [id, dispatch, loadById])
+        loadById(id)
+    }, [id, loadById])
 
     const handleCreated = useCallback(
         (newId: string) => {
             justCreatedIdRef.current = newId
             dispatch(setPresentationId(newId))
             navigate(`/editor/${newId}`, { replace: true })
-        },
-        [dispatch, navigate],
-    )
+        }, [navigate])
 
     const handleSaveError = useCallback(
         (message: string) => {
             dispatch(setToast({ message: `Ошибка сохранения: ${message}`, type: 'error' }))
-        },
-        [dispatch],
-    )
+        }, [])
 
     const isExpectedLoaded = !id || presentation?.id === id
 
@@ -125,15 +118,15 @@ function useEditorPage() {
             document.exitFullscreen().catch((err) => console.error(err))
         }
         dispatch(setPreviewMode(false))
-    }, [dispatch])
+    }, [])
 
     const handleNextSlide = useCallback(() => {
         dispatch(goToNextSlide())
-    }, [dispatch])
+    }, [])
 
     const handlePrevSlide = useCallback(() => {
         dispatch(goToPrevSlide())
-    }, [dispatch])
+    }, [])
 
     const handleBack = useCallback(async () => {
         if (presentation && isDirty && !loadError && isExpectedLoaded) {
@@ -151,11 +144,11 @@ function useEditorPage() {
         dispatch(clearHistory())
         dispatch(setToast({ message: 'Вы вышли из аккаунта', type: 'info' }))
         navigate('/login', { replace: true })
-    }, [dispatch, navigate])
+    }, [navigate])
 
     const handleRetryLoad = useCallback(() => {
         if (id) {
-            void loadById(id)
+            loadById(id)
         }
     }, [id, loadById])
 

@@ -47,7 +47,7 @@ function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveO
             onError?.(message)
             return false
         }
-    }, [presentation, isDirty, dispatch, onError])
+    }, [presentation, isDirty, onError])
 
     const performSave = useCallback(
         async (target: Presentation) => {
@@ -66,7 +66,7 @@ function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveO
                 onError?.(message)
             }
         },
-        [dispatch, onCreated, onError],
+        [onCreated, onError],
     )
 
     useEffect(() => {
@@ -95,7 +95,7 @@ function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveO
         }
 
         timerRef.current = window.setTimeout(() => {
-            void performSave(presentation)
+            performSave(presentation)
         }, AUTOSAVE_DELAY_MS)
 
         return () => {
@@ -103,14 +103,14 @@ function useAutoSave({ presentation, enabled, onCreated, onError }: UseAutoSaveO
                 window.clearTimeout(timerRef.current)
             }
         }
-    }, [presentation, enabled, dispatch, performSave])
+    }, [presentation, enabled, performSave])
 
     const triggerSave = useCallback(() => {
         if (!presentation) return
         if (timerRef.current !== null) {
             window.clearTimeout(timerRef.current)
         }
-        void performSave(presentation)
+        performSave(presentation)
     }, [presentation, performSave])
 
     return { status, isDirty, error, triggerSave, flushSave }

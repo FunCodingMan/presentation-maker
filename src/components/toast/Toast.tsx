@@ -14,7 +14,7 @@ function Toast({ message, type, onClose }: ToastProps) {
     useEffect(() => {
         const timer = window.setTimeout(onClose, 3000)
         return () => window.clearTimeout(timer)
-    }, [onClose])
+    }, [])
 
     return (
         <div
