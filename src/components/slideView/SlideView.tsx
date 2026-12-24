@@ -3,6 +3,7 @@ import styles from './SlideView.module.css'
 import { SlideObject } from '../slideObject/SlideObject.js'
 import { useObjectDrag } from '../workspace/customHooks/useObjectDrag.js'
 import { useObjectResize } from '../workspace/customHooks/useObjectResize.js'
+import { resolveMediaUrl } from '../../services/storage.js'
 
 type SlideViewProps = {
     slide: Slide
@@ -47,7 +48,7 @@ function SlideView({
                 backgroundStyles.backgroundColor = slide.background.color
                 break
             case 'image':
-                backgroundStyles.backgroundImage = `url(${slide.background.src})`
+                backgroundStyles.backgroundImage = `url(${resolveMediaUrl(slide.background.src)})`
                 backgroundStyles.backgroundSize = 'cover'
                 backgroundStyles.backgroundPosition = 'center'
                 break

@@ -1,4 +1,6 @@
-const API_BASE = 'http://localhost:3000/api'
+import { SERVER_URL } from './storage.js'
+
+const API_BASE = `${SERVER_URL}/api`
 
 interface AuthResponse {
     token: string

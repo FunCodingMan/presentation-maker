@@ -1,12 +1,22 @@
 import { getToken, logout } from './auth.js'
 
-const SERVER_URL = 'http://localhost:3000'
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000'
 const MAX_FILE_SIZE = 5 * 1024 * 1024
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 
+function resolveMediaUrl(url: string): string {
+    if (!url) return ''
+    if (/^(https?:|data:|blob:)/i.test(url)) return url
+    return `${SERVER_URL}${url.startsWith('/') ? url : `/${url}`}`
+}
+
 async function getErrorMessage(res: Response, fallback: string): Promise<string> {
-    const body = (await res.json()) as { error?: string }
-    if (body.error) return body.error
+    try {
+        const body = (await res.json()) as { error?: string }
+        if (body.error) return body.error
+    } catch {
+        // ответ не JSON
+    }
     return fallback
 }
 
@@ -45,7 +55,7 @@ async function uploadImage(file: File): Promise<string> {
     }
 
     const data = (await res.json()) as { url: string }
-    return `${SERVER_URL}${data.url}`
+    return data.url
 }
 
-export { uploadImage, ALLOWED_IMAGE_TYPES, MAX_FILE_SIZE }
+export { SERVER_URL, resolveMediaUrl, uploadImage, ALLOWED_IMAGE_TYPES, MAX_FILE_SIZE }

@@ -1,7 +1,8 @@
 import { PresentationSchema, type Presentation } from '../schemas/presentation.js'
 import { getToken, logout } from './auth.js'
+import { SERVER_URL } from './storage.js'
 
-const API_BASE = 'http://localhost:3000/api'
+const API_BASE = `${SERVER_URL}/api`
 
 type ServerPresentationRow = {
     id: string

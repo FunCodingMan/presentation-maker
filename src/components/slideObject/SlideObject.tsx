@@ -2,6 +2,7 @@ import type { SlideObject, TextObject, ImageObject, FigureObject } from '../../m
 import { TextInput } from '../common/textInput/TextInput.js'
 import { useAppDispatch } from '../../store/hooks.js'
 import { updateTextContent } from '../../store/slices/presentationSlice.js'
+import { resolveMediaUrl } from '../../services/storage.js'
 import styles from './SlideObject.module.css'
 import React from 'react'
 
@@ -85,7 +86,7 @@ function ImageObjectComponent({ object }: ImageObjectProps) {
     }
     return (
         <img
-            src={object.src}
+            src={resolveMediaUrl(object.src)}
             alt="Image"
             style={{ filter: filterStr }}
             className={styles.imageObject}
