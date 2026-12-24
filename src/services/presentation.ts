@@ -37,12 +37,31 @@ async function getErrorMessage(res: Response, fallback: string): Promise<string>
     return fallback
 }
 
+async function ensureOk(res: Response, fallback: string): Promise<void> {
+    if (res.status === 401) {
+        logout()
+        window.location.replace('/login')
+        throw new Error('Сессия истекла, войдите снова')
+    }
+
+    if (!res.ok) {
+        throw new Error(await getErrorMessage(res, fallback))
+    }
+}
+
 function parseServerRow(row: ServerPresentationRow): Presentation {
-    const parsedData = JSON.parse(row.data) as { slides?: unknown }
+    const parsedData = JSON.parse(row.data) as {
+        slides?: unknown
+        activeSlideId?: unknown
+    }
     const candidate = {
         id: row.id,
         name: row.name,
         slides: Array.isArray(parsedData?.slides) ? parsedData.slides : [],
+        activeSlideId:
+            typeof parsedData?.activeSlideId === 'string'
+                ? parsedData.activeSlideId
+                : undefined,
     }
 
     const result = PresentationSchema.safeParse(candidate)
@@ -68,15 +87,7 @@ async function getPresentations(): Promise<Presentation[]> {
         headers: getAuthHeaders(false),
     })
 
-    if (res.status === 401) {
-        logout()
-        window.location.replace('/login')
-        throw new Error('Сессия истекла, войдите снова')
-    }
-
-    if (!res.ok) {
-        throw new Error(await getErrorMessage(res, 'Не удалось загрузить список презентаций'))
-    }
+    await ensureOk(res, 'Не удалось загрузить список презентаций')
 
     const rows = (await res.json()) as ServerPresentationRow[]
     return rows.map(parseServerRow)
@@ -87,9 +98,7 @@ async function getPresentation(id: string): Promise<Presentation> {
         headers: getAuthHeaders(false),
     })
 
-    if (!res.ok) {
-        throw new Error(await getErrorMessage(res, 'Не удалось загрузить презентацию'))
-    }
+    await ensureOk(res, 'Не удалось загрузить презентацию')
 
     const row = (await res.json()) as ServerPresentationRow
     return parseServerRow(row)
@@ -103,13 +112,11 @@ async function createPresentation(presentation: Presentation): Promise<Presentat
         headers: getAuthHeaders(true),
         body: JSON.stringify({
             name: valid.name,
-            data: JSON.stringify({ slides: valid.slides }),
+            data: JSON.stringify({ slides: valid.slides, activeSlideId: valid.activeSlideId }),
         }),
     })
 
-    if (!res.ok) {
-        throw new Error(await getErrorMessage(res, 'Не удалось создать презентацию'))
-    }
+    await ensureOk(res, 'Не удалось создать презентацию')
 
     const row = (await res.json()) as ServerPresentationRow
     return parseServerRow(row)
@@ -123,13 +130,11 @@ async function updatePresentation(presentation: Presentation): Promise<Presentat
         headers: getAuthHeaders(true),
         body: JSON.stringify({
             name: valid.name,
-            data: JSON.stringify({ slides: valid.slides }),
+            data: JSON.stringify({ slides: valid.slides, activeSlideId: valid.activeSlideId }),
         }),
     })
 
-    if (!res.ok) {
-        throw new Error(await getErrorMessage(res, 'Не удалось сохранить презентацию'))
-    }
+    await ensureOk(res, 'Не удалось сохранить презентацию')
 
     const row = (await res.json()) as ServerPresentationRow
     return parseServerRow(row)
@@ -148,9 +153,7 @@ async function deletePresentation(id: string): Promise<void> {
         headers: getAuthHeaders(false),
     })
 
-    if (!res.ok) {
-        throw new Error(await getErrorMessage(res, 'Не удалось удалить презентацию'))
-    }
+    await ensureOk(res, 'Не удалось удалить презентацию')
 }
 
 export {

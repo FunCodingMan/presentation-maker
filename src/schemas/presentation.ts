@@ -109,6 +109,7 @@ const BaseObjectSchema = z.object({
     id: z.string(),
     name: z.string().min(1, 'Название обязательно').max(200, 'Максимум 200 символов'),
     slides: z.array(SlideSchema),
+    activeSlideId: z.string().optional(),
 })
 
  type Point = z.infer<typeof PointSchema>

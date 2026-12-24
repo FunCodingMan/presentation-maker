@@ -57,35 +57,40 @@ function PresentationsPage() {
                 </div>
             ) : (
                 <ul className={styles.grid}>
-                    {presentations.map((p) => (
-                        <li key={p.id} className={styles.card}>
-                            <Link to={`/editor/${p.id}`} className={styles.previewLink}>
-                                <PresentationThumbnail slide={p.slides[0]} />
-                            </Link>
+                    {presentations.map((p) => {
+                        const previewSlide =
+                            p.slides.find((slide) => slide.id === p.activeSlideId) ?? p.slides[0]
 
-                            <div className={styles.cardBody}>
-                                <div className={styles.cardInfo}>
-                                    <Link
-                                        to={`/editor/${p.id}`}
-                                        className={styles.titleLink}
-                                        title={p.name}
-                                    >
-                                        {p.name}
-                                    </Link>
-                                    <span className={styles.meta}>
-                                        {formatSlidesCount(p.slides.length)}
-                                    </span>
-                                </div>
+                        return (
+                            <li key={p.id} className={styles.card}>
+                                <Link to={`/editor/${p.id}`} className={styles.previewLink}>
+                                    <PresentationThumbnail slide={previewSlide} />
+                                </Link>
 
-                                <div className={styles.cardActions}>
-                                    <Link to={`/view/${p.id}`} className={styles.viewLink}>
-                                        Просмотр
-                                    </Link>
-                                    <Button text="Удалить" onClick={() => handleDelete(p.id)} />
+                                <div className={styles.cardBody}>
+                                    <div className={styles.cardInfo}>
+                                        <Link
+                                            to={`/editor/${p.id}`}
+                                            className={styles.titleLink}
+                                            title={p.name}
+                                        >
+                                            {p.name}
+                                        </Link>
+                                        <span className={styles.meta}>
+                                            {formatSlidesCount(p.slides.length)}
+                                        </span>
+                                    </div>
+
+                                    <div className={styles.cardActions}>
+                                        <Link to={`/view/${p.id}`} className={styles.viewLink}>
+                                            Просмотр
+                                        </Link>
+                                        <Button text="Удалить" onClick={() => handleDelete(p.id)} />
+                                    </div>
                                 </div>
-                            </div>
-                        </li>
-                    ))}
+                            </li>
+                        )
+                    })}
                 </ul>
             )}
         </div>

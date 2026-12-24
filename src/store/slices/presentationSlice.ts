@@ -180,8 +180,17 @@ const presentationSlice = createSlice({
   initialState,
   reducers: {
     setPresentation: (state, action: PayloadAction<Presentation>) => {
-      state.presentation = action.payload;
-      state.activeSlideId = action.payload.slides[0]?.id ?? null;
+      const loaded = action.payload;
+      state.presentation = loaded;
+
+      const hasSavedActiveSlide =
+        loaded.activeSlideId !== undefined &&
+        loaded.slides.some(slide => slide.id === loaded.activeSlideId);
+
+      state.activeSlideId = hasSavedActiveSlide
+        ? loaded.activeSlideId!
+        : (loaded.slides[0]?.id ?? null);
+
       state.selectedObjectIds = [];
       state.isPreviewMode = false;
     },

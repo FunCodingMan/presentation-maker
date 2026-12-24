@@ -105,6 +105,7 @@ const SlideSchema = z.object({
 
 const PresentationDataSchema = z.object({
     slides: z.array(SlideSchema),
+    activeSlideId: z.string().optional(),
 })
 
 export const PresentationDataJsonSchema = z.string().superRefine((raw, ctx) => {

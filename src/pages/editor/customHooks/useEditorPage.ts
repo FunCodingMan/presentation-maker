@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '../../../store/hooks.js'
 import {
@@ -16,6 +16,7 @@ import {
     setPreviewMode,
 } from '../../../store/slices/presentationSlice.js'
 import {
+    clearServerState,
     fetchPresentationById,
     resetEditorServerState,
 } from '../../../store/slices/serverSlice.js'
@@ -25,7 +26,6 @@ import { logout } from '../../../services/auth.js'
 import { useAutoSave } from '../../../hooks/useAutoSave.js'
 import { useHistoryUI } from '../../../components/app/customHooks/useHistoryUI.js'
 import { useHistoryShortcuts } from '../../../components/app/customHooks/useHistoryShortcuts.js'
-import { clearServerState } from '../../../store/slices/serverSlice.js'
 import { clearHistory } from '../../../store/slices/historySlice.js'
 
 function useEditorPage() {
@@ -95,8 +95,16 @@ function useEditorPage() {
 
     const isExpectedLoaded = !id || presentation?.id === id
 
+    const presentationToSave = useMemo(
+        () =>
+            presentation
+                ? { ...presentation, activeSlideId: activeSlideId ?? undefined }
+                : null,
+        [presentation, activeSlideId],
+    )
+
     const { status: saveStatus, isDirty, error: saveError, triggerSave, flushSave } = useAutoSave({
-        presentation,
+        presentation: presentationToSave,
         enabled: !loading && !loadError && isExpectedLoaded,
         onCreated: handleCreated,
         onError: handleSaveError,
