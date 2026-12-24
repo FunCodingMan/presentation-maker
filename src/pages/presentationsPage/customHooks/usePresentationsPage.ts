@@ -107,7 +107,7 @@ function usePresentationsPage() {
         dispatch(clearHistory())
         dispatch(setToast({ message: 'Вы вышли из аккаунта', type: 'info' }))
         navigate('/login', { replace: true })
-    }, [dispatch])
+    }, [navigate])
 
     return {
         presentations,
